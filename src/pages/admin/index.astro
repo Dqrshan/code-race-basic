@@ -1,0 +1,206 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navigation from "../../components/Navigation.astro";
+import { getAuthenticatedUser } from "../../lib/auth";
+import prisma from "../../db/config";
+
+const user = await getAuthenticatedUser(Astro.request);
+
+if (!user || user.role !== "admin") {
+  return Astro.redirect("/login");
+}
+
+// Get stats
+const totalUsers = await prisma.user.count({ where: { role: "student" } });
+const totalChallenges = await prisma.challenge.count();
+const totalSubmissions = await prisma.submission.count({
+  where: { isCorrect: true },
+});
+const activeUsers = await prisma.user.count({
+  where: {
+    role: "student",
+    submissions: {
+      some: {},
+    },
+  },
+});
+---
+
+<Layout title="Admin Dashboard">
+  <Navigation
+    currentPage="dashboard"
+    userRole={user.role}
+    userName={user.name}
+  />
+
+  <main class="max-w-7xl mx-auto px-8 py-12">
+    <div class="mb-8">
+      <h1
+        class="text-5xl font-bold mb-4 text-gray-100 font-mono uppercase tracking-tighter"
+      >
+        <span class="text-primary-500 mr-2">></span>Admin Dashboard
+      </h1>
+      <p
+        class="text-lg text-gray-400 font-mono border-l-2 border-gray-800 pl-4"
+      >
+        Manage the code challenge platform
+      </p>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+      <div
+        class="stat-card p-6 border bg-gray-900 border-gray-800 hover:border-primary-500 transition-colors group"
+      >
+        <p
+          class="text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+        >
+          Total Students
+        </p>
+        <p
+          class="text-5xl font-bold text-primary-500 font-mono group-hover:text-primary-400"
+        >
+          {totalUsers}
+        </p>
+      </div>
+
+      <div
+        class="stat-card p-6 border bg-gray-900 border-gray-800 hover:border-green-500 transition-colors group"
+      >
+        <p
+          class="text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+        >
+          Active Students
+        </p>
+        <p
+          class="text-5xl font-bold text-green-500 font-mono group-hover:text-green-400"
+        >
+          {activeUsers}
+        </p>
+      </div>
+
+      <div
+        class="stat-card p-6 border bg-gray-900 border-gray-800 hover:border-yellow-500 transition-colors group"
+      >
+        <p
+          class="text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+        >
+          Total Challenges
+        </p>
+        <p
+          class="text-5xl font-bold text-yellow-500 font-mono group-hover:text-yellow-400"
+        >
+          {totalChallenges}
+        </p>
+      </div>
+
+      <div
+        class="stat-card p-6 border bg-gray-900 border-gray-800 hover:border-gray-600 transition-colors group"
+      >
+        <p
+          class="text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+        >
+          Submissions
+        </p>
+        <p
+          class="text-5xl font-bold text-gray-100 font-mono group-hover:text-white"
+        >
+          {totalSubmissions}
+        </p>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <a
+        href="/admin/users"
+        class="action-card p-8 border transition-all block bg-gray-900 border-gray-800 hover:border-primary-500 group relative overflow-hidden"
+      >
+        <div
+          class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"
+        >
+          <span class="text-6xl font-mono text-primary-500">USR</span>
+        </div>
+        <h3
+          class="text-2xl font-bold mb-2 text-gray-100 font-mono group-hover:text-primary-500 uppercase tracking-wider"
+        >
+          <span class="text-primary-500 mr-2">></span>Manage Users
+        </h3>
+        <p
+          class="text-sm text-gray-400 font-mono border-l-2 border-gray-800 pl-3 group-hover:border-primary-500/50 transition-colors"
+        >
+          Create and manage student accounts
+        </p>
+      </a>
+
+      <a
+        href="/admin/challenges"
+        class="action-card p-8 border transition-all block bg-gray-900 border-gray-800 hover:border-primary-500 group relative overflow-hidden"
+      >
+        <div
+          class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"
+        >
+          <span class="text-6xl font-mono text-primary-500">CMD</span>
+        </div>
+        <h3
+          class="text-2xl font-bold mb-2 text-gray-100 font-mono group-hover:text-primary-500 uppercase tracking-wider"
+        >
+          <span class="text-primary-500 mr-2">></span>Manage Challenges
+        </h3>
+        <p
+          class="text-sm text-gray-400 font-mono border-l-2 border-gray-800 pl-3 group-hover:border-primary-500/50 transition-colors"
+        >
+          Create and edit coding challenges
+        </p>
+      </a>
+    </div>
+
+    <!-- Exports -->
+    <div class="mt-12">
+      <h2
+        class="text-2xl font-bold mb-6 text-gray-100 font-mono uppercase tracking-tighter"
+      >
+        <span class="text-primary-500 mr-2">></span>Exports
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <a
+          href="/api/admin/export-performance"
+          target="_blank"
+          class="action-card p-6 border transition-all block bg-gray-900 border-gray-800 hover:border-green-500 group relative overflow-hidden"
+        >
+          <div class="flex items-center">
+            <div
+              class="mr-4 p-3 bg-green-500/10 rounded-lg text-green-500 group-hover:bg-green-500 group-hover:text-white transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                ></path>
+              </svg>
+            </div>
+            <div>
+              <h3
+                class="text-lg font-bold text-gray-100 font-mono group-hover:text-green-500 uppercase tracking-wider"
+              >
+                Performance Report
+              </h3>
+              <p class="text-xs text-gray-400 font-mono mt-1">
+                Download detailed student performance analytics
+              </p>
+            </div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </main>
+</Layout>

@@ -1,0 +1,321 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navigation from "../components/Navigation.astro";
+import { getAuthenticatedUser } from "../lib/auth";
+
+const user = await getAuthenticatedUser(Astro.request);
+
+if (!user) {
+  return Astro.redirect("/login");
+}
+---
+
+<Layout title="Profile">
+  <Navigation currentPage="profile" userRole={user.role} userName={user.name} />
+
+  <main class="max-w-7xl mx-auto px-8 py-12">
+    <div class="mb-8">
+      <h1 class="text-5xl font-bold mb-4 text-gray-100">My Profile</h1>
+      <p class="text-lg text-gray-400">Track your progress and achievements</p>
+    </div>
+
+    <!-- User Info Section -->
+    <div id="userInfoSection" class="hidden mb-8">
+      <h2
+        class="text-3xl font-bold mb-6 text-gray-100 font-mono uppercase tracking-wider"
+      >
+        <span class="text-primary-500 mr-2">></span>User Information
+      </h2>
+      <div
+        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-gray-900 border border-gray-800 p-6"
+      >
+        <div
+          id="userInfoGrid"
+          class="col-span-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+        >
+          <!-- User info will be loaded here -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div id="statsGrid" class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+      <!-- Stats will be loaded here -->
+    </div>
+
+    <div id="loadingState" class="text-center py-12">
+      <div
+        class="inline-block h-8 w-8 animate-spin border-4 border-solid border-primary-500 border-r-transparent"
+      >
+      </div>
+      <p class="mt-4 text-gray-400 font-mono animate-pulse">
+        Loading profile...
+      </p>
+    </div>
+
+    <!-- Recent Submissions -->
+    <div id="recentSubmissions" class="hidden">
+      <h2
+        class="text-3xl font-bold mb-6 text-gray-100 font-mono uppercase tracking-wider"
+      >
+        <span class="text-primary-500 mr-2">></span>Recent Submissions
+      </h2>
+
+      <div class="border overflow-hidden bg-gray-900 border-gray-800">
+        <table class="w-full">
+          <thead class="border-b border-gray-800 bg-gray-950">
+            <tr>
+              <th
+                class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+              >
+                Challenge
+              </th>
+              <th
+                class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+              >
+                Difficulty
+              </th>
+              <th
+                class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+              >
+                Time
+              </th>
+              <th
+                class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+              >
+                Points
+              </th>
+              <th
+                class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+              >
+                Submitted
+              </th>
+            </tr>
+          </thead>
+          <tbody id="submissionsBody"> </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    interface ProfileData {
+      userId: string;
+      name: string;
+      role: string;
+      admissionNo: string | null;
+      branch: string | null;
+      section: string | null;
+      year: number | null;
+      faculty: string | null;
+      subject: string | null;
+      subjectCode: string | null;
+      email: string | null;
+      batch: string | null;
+      stats: {
+        totalPoints: number;
+        challengesSolved: number;
+        avgTime: number;
+        rank: number | null;
+        totalUsers: number;
+      };
+      recentSubmissions: Array<{
+        pointsEarned: number;
+        timeTaken: number;
+        submittedAt: string;
+        challenge: {
+          id: number;
+          title: string;
+          difficulty: string;
+          points: number;
+        };
+      }>;
+    }
+
+    const difficultyColors = {
+      easy: "text-green-500 border-green-500",
+      medium: "text-yellow-500 border-yellow-500",
+      hard: "text-red-500 border-red-500",
+    };
+
+    async function loadProfile() {
+      try {
+        const response = await fetch("/api/profile");
+        const data: ProfileData = await response.json();
+
+        const statsGrid = document.getElementById("statsGrid");
+        const loading = document.getElementById("loadingState");
+        const recentSubmissions = document.getElementById("recentSubmissions");
+        const submissionsBody = document.getElementById("submissionsBody");
+        const userInfoSection = document.getElementById("userInfoSection");
+        const userInfoGrid = document.getElementById("userInfoGrid");
+
+        if (statsGrid && loading) {
+          loading.style.display = "none";
+
+          // Display user information
+          if (userInfoSection && userInfoGrid) {
+            userInfoSection.classList.remove("hidden");
+
+            const userInfoFields = [
+              { label: "Name", value: data.name },
+              { label: "User ID", value: data.userId },
+              { label: "Role", value: data.role },
+              { label: "Admission No.", value: data.admissionNo },
+              { label: "Email", value: data.email },
+              { label: "Branch", value: data.branch },
+              { label: "Section", value: data.section },
+              { label: "Year", value: data.year },
+              { label: "Batch", value: data.batch },
+              { label: "Faculty", value: data.faculty },
+              { label: "Subject", value: data.subject },
+              { label: "Subject Code", value: data.subjectCode },
+            ];
+
+            userInfoGrid.innerHTML = userInfoFields
+              .map(
+                (field) => `
+                <div class="flex flex-col">
+                  <span class="text-xs font-bold text-gray-500 uppercase tracking-widest font-mono mb-1">${field.label}</span>
+                  <span class="text-gray-100 font-mono">${field.value || '<span class="text-gray-600">Not set</span>'}</span>
+                </div>
+              `
+              )
+              .join("");
+          }
+
+          // Create stat cards
+          const stats = [
+            {
+              label: "Total Points",
+              value: data.stats.totalPoints,
+              textColor: "text-primary-500",
+              borderColor: "border-primary-500",
+              hoverGlow: "hover:shadow-[0_0_20px_rgba(0,255,255,0.3)]",
+            },
+            {
+              label: "Challenges Solved",
+              value: data.stats.challengesSolved,
+              textColor: "text-gray-100",
+              borderColor: "border-gray-700",
+              hoverGlow: "hover:shadow-[0_0_20px_rgba(255,255,255,0.1)]",
+            },
+            {
+              label: "Leaderboard Rank",
+              value: data.stats.rank ? `#${data.stats.rank}` : "N/A",
+              textColor: "text-yellow-400",
+              borderColor: "border-yellow-400/50",
+              hoverGlow: "hover:shadow-[0_0_20px_rgba(250,204,21,0.3)]",
+              subtitle: data.stats.rank ? `of ${data.stats.totalUsers}` : "",
+            },
+            {
+              label: "Average Time",
+              value:
+                data.stats.avgTime > 0
+                  ? `${Math.floor(data.stats.avgTime / 60)}:${(data.stats.avgTime % 60).toString().padStart(2, "0")}`
+                  : "N/A",
+              textColor: "text-blue-400",
+              borderColor: "border-blue-400/50",
+              hoverGlow: "hover:shadow-[0_0_20px_rgba(96,165,250,0.3)]",
+            },
+          ];
+
+          statsGrid.innerHTML = stats
+            .map(
+              (stat) => `
+            <div class="card card-hover p-6 min-h-[120px] border-l-4 ${stat.borderColor} ${stat.hoverGlow} transition-all duration-300">
+              <p class="text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono">
+                ${stat.label}
+              </p>
+              <p class="text-4xl font-bold mb-1 ${stat.textColor} font-mono">
+                ${stat.value}
+              </p>
+              ${stat.subtitle ? `<p class="text-xs text-gray-500 font-mono mt-1">${stat.subtitle}</p>` : ""}
+            </div>
+          `
+            )
+            .join("");
+
+          // Show recent submissions if any
+          if (
+            data.recentSubmissions &&
+            data.recentSubmissions.length > 0 &&
+            recentSubmissions &&
+            submissionsBody
+          ) {
+            recentSubmissions.classList.remove("hidden");
+
+            submissionsBody.innerHTML = data.recentSubmissions
+              .map((submission) => {
+                const minutes = Math.floor(submission.timeTaken / 60);
+                const seconds = submission.timeTaken % 60;
+                const date = new Date(submission.submittedAt);
+
+                const difficultyClass =
+                  difficultyColors[submission.challenge.difficulty];
+
+                return `
+                <tr class="hover:bg-gray-800/50 transition-colors border-b border-gray-800">
+                  <td class="px-6 py-4">
+                    <p class="font-bold text-gray-100 font-mono">
+                      <span class="text-primary-500 mr-2">></span>${submission.challenge.title}
+                    </p>
+                  </td>
+                  <td class="px-6 py-4">
+                    <span class="text-xs font-bold px-3 py-1 uppercase border ${difficultyClass} font-mono tracking-wider">
+                      [${submission.challenge.difficulty}]
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 font-mono text-gray-300">
+                    ${minutes}:${seconds.toString().padStart(2, "0")}
+                  </td>
+                  <td class="px-6 py-4 font-bold text-primary-400 font-mono">
+                    ${submission.pointsEarned} PTS
+                  </td>
+                  <td class="px-6 py-4 text-xs text-gray-500 font-mono uppercase">
+                    ${date.toLocaleDateString()} ${date.toLocaleTimeString()}
+                  </td>
+                </tr>
+              `;
+              })
+              .join("");
+          }
+        }
+      } catch (error) {
+        console.error("Error loading profile:", error);
+        const statsGrid = document.getElementById("statsGrid");
+        const loading = document.getElementById("loadingState");
+        if (statsGrid && loading) {
+          loading.style.display = "none";
+          statsGrid.innerHTML = `
+            <div class="col-span-4 text-center py-12">
+              <p class="text-red-400">Error loading profile. Please try again later.</p>
+            </div>
+          `;
+        }
+      }
+    }
+
+    loadProfile();
+  </script>
+
+  <style>
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+
+    .stat-card {
+      transition: all 200ms ease;
+    }
+
+    .submission-row {
+      transition: background-color 200ms ease;
+    }
+  </style>
+</Layout>

@@ -1,0 +1,114 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          Int      @id @default(autoincrement())
+  userId      String   @unique @map("user_id")
+  name        String   @db.VarChar(255)
+  password    String   @db.VarChar(255)
+  role        Role     @default(student)
+  createdAt   DateTime @default(now()) @map("created_at")
+  admissionNo String?  @map("admission_no") @db.VarChar(50)
+  branch      String?  @db.VarChar(100)
+  section     String?  @db.VarChar(10)
+  year        Int?
+  faculty     String?  @db.VarChar(255)
+  subject     String?  @db.VarChar(255)
+  subjectCode String?  @map("subject_code") @db.VarChar(50)
+  email       String?  @db.VarChar(255)
+  batch       String?  @db.VarChar(50)
+
+  sessions    Session[]
+  submissions Submission[]
+  challenges  Challenge[]  @relation("CreatedChallenges")
+
+  @@index([userId])
+  @@index([role])
+  @@map("users")
+}
+
+model Challenge {
+  id          Int        @id @default(autoincrement())
+  title       String     @db.VarChar(255)
+  description String     @db.Text
+  language    String     @db.VarChar(100)
+  codeSnippet String     @map("code_snippet") @db.Text
+  correctCode String     @map("correct_code") @db.Text
+  difficulty  Difficulty @default(medium)
+  points      Int        @default(100)
+  timeLimit   Int        @default(600) @map("time_limit")
+  createdById Int?       @map("created_by")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  category    String     @db.VarChar(100)
+  isActive    Boolean    @default(true) @map("is_active")
+
+  createdBy   User?        @relation("CreatedChallenges", fields: [createdById], references: [id], onDelete: SetNull)
+  submissions Submission[]
+
+  @@index([difficulty])
+  @@index([isActive])
+  @@index([createdById])
+  @@map("challenges")
+}
+
+model Submission {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  challengeId   Int      @map("challenge_id")
+  submittedCode String   @map("submitted_code") @db.Text
+  isCorrect     Boolean  @default(false) @map("is_correct")
+  timeTaken     Int      @map("time_taken")
+  pointsEarned  Int      @default(0) @map("points_earned")
+  submittedAt   DateTime @default(now()) @map("submitted_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, challengeId])
+  @@index([isCorrect])
+  @@index([submittedAt])
+  @@index([challengeId])
+  @@map("submissions")
+}
+
+model Session {
+  id                Int      @id @default(autoincrement())
+  userId            Int      @map("user_id")
+  sessionToken      String   @unique @map("session_token") @db.VarChar(255)
+  refreshToken      String   @unique @map("refresh_token") @db.VarChar(255)
+  ipAddress         String?  @map("ip_address") @db.VarChar(45)
+  userAgent         String?  @map("user_agent") @db.VarChar(500)
+  deviceFingerprint String?  @map("device_fingerprint") @db.VarChar(255)
+  isActive          Boolean  @default(true) @map("is_active")
+  expiresAt         DateTime @map("expires_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  lastAccessed      DateTime @default(now()) @map("last_accessed")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sessionToken])
+  @@index([refreshToken])
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("sessions")
+}
+
+enum Role {
+  student @map("student")
+  admin   @map("admin")
+}
+
+enum Difficulty {
+  easy   @map("easy")
+  medium @map("medium")
+  hard   @map("hard")
+}

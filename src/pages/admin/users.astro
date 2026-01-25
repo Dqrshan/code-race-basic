@@ -1,0 +1,1064 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navigation from "../../components/Navigation.astro";
+import { getAuthenticatedUser } from "../../lib/auth";
+
+const user = await getAuthenticatedUser(Astro.request);
+
+if (!user || user.role !== "admin") {
+  return Astro.redirect("/login");
+}
+---
+
+<Layout title="Manage Users">
+  <Navigation currentPage="users" userRole={user.role} userName={user.name} />
+
+  <main class="max-w-7xl mx-auto px-8 py-12">
+    <div class="mb-8 flex items-center justify-between">
+      <div>
+        <h1
+          class="text-5xl font-bold mb-4 text-gray-100 font-mono uppercase tracking-tighter"
+        >
+          <span class="text-primary-500 mr-2">></span>Manage Users
+        </h1>
+        <p
+          class="text-lg text-gray-400 font-mono border-l-2 border-gray-800 pl-4"
+        >
+          Create and manage student accounts
+        </p>
+      </div>
+
+      <button
+        id="createUserBtn"
+        class="px-6 py-3 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 hover:shadow-[0_0_15px_rgba(0,255,0,0.4)] uppercase tracking-widest border border-primary-400 font-mono"
+      >
+        [NEW_USER]
+      </button>
+    </div>
+
+    <!-- Users Table -->
+    <div class="border overflow-hidden bg-gray-900 border-gray-800">
+      <table class="w-full">
+        <thead class="border-b border-gray-800 bg-gray-950">
+          <tr>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              User ID
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Name
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Role
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Created
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Actions
+            </th>
+          </tr>
+        </thead>
+        <tbody id="usersBody" class="font-mono"> </tbody>
+      </table>
+
+      <div id="loadingState" class="text-center py-12">
+        <div
+          class="inline-block h-8 w-8 animate-spin border-4 border-solid border-primary-500 border-r-transparent"
+        >
+        </div>
+        <p class="mt-4 text-gray-400 font-mono animate-pulse">
+          Loading users...
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Create User Modal -->
+  <div
+    id="createUserModal"
+    class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
+  >
+    <div
+      class="w-full max-w-md max-h-[90vh] p-6 bg-gray-900 border-2 border-primary-500 overflow-y-auto shadow-[0_0_30px_rgba(0,255,0,0.2)] relative"
+    >
+      <div class="absolute top-0 left-0 w-full h-1 bg-primary-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-primary-500"></div>
+
+      <h2
+        class="text-2xl font-bold mb-6 text-primary-500 font-mono uppercase tracking-wider"
+      >
+        [NEW_USER_ENTRY]
+      </h2>
+
+      <form id="createUserForm" class="space-y-4">
+        <div>
+          <label
+            for="newUserId"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            User ID
+          </label>
+          <input
+            type="text"
+            id="newUserId"
+            required
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="student4"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newUserName"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Full Name
+          </label>
+          <input
+            type="text"
+            id="newUserName"
+            required
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="John Doe"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newUserPassword"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Password
+          </label>
+          <input
+            type="password"
+            id="newUserPassword"
+            required
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="password123"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newUserRole"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Role
+          </label>
+          <select
+            id="newUserRole"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+          >
+            <option value="student">Student</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="newAdmissionNo"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Admission No.
+          </label>
+          <input
+            type="text"
+            id="newAdmissionNo"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="ADM12345"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newEmail"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Email
+          </label>
+          <input
+            type="email"
+            id="newEmail"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="student@example.com"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newBranch"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Branch
+          </label>
+          <input
+            type="text"
+            id="newBranch"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="Computer Science"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label
+              for="newSection"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Section
+            </label>
+            <input
+              type="text"
+              id="newSection"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="A"
+            />
+          </div>
+
+          <div>
+            <label
+              for="newYear"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Year
+            </label>
+            <input
+              type="number"
+              id="newYear"
+              min="1"
+              max="6"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="1"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            for="newBatch"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Batch
+          </label>
+          <input
+            type="text"
+            id="newBatch"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="2024-2028"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newFaculty"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Faculty
+          </label>
+          <input
+            type="text"
+            id="newFaculty"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="Dr. John Smith"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newSubject"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Subject
+          </label>
+          <input
+            type="text"
+            id="newSubject"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="Data Structures"
+          />
+        </div>
+
+        <div>
+          <label
+            for="newSubjectCode"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Subject Code
+          </label>
+          <input
+            type="text"
+            id="newSubjectCode"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="CS201"
+          />
+        </div>
+
+        <div
+          id="createErrorMessage"
+          class="hidden p-3 bg-red-900/20 border border-red-500"
+        >
+          <p class="text-sm text-red-400 font-mono"></p>
+        </div>
+
+        <div class="flex space-x-3 pt-4">
+          <button
+            type="button"
+            id="cancelBtn"
+            class="flex-1 py-3 font-bold transition-all border border-gray-600 text-gray-400 hover:bg-gray-800 hover:text-white uppercase tracking-wider font-mono"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-3 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 uppercase tracking-wider font-mono border border-primary-400"
+          >
+            Create
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit User Modal -->
+  <div
+    id="editUserModal"
+    class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
+  >
+    <div
+      class="w-full max-w-md max-h-[90vh] p-6 bg-gray-900 border-2 border-primary-500 overflow-y-auto shadow-[0_0_30px_rgba(0,255,0,0.2)] relative"
+    >
+      <div class="absolute top-0 left-0 w-full h-1 bg-primary-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-primary-500"></div>
+
+      <h2
+        class="text-2xl font-bold mb-6 text-primary-500 font-mono uppercase tracking-wider"
+      >
+        [EDIT_USER_DATA]
+      </h2>
+
+      <form id="editUserForm" class="space-y-4">
+        <input type="hidden" id="editUserId" />
+
+        <div>
+          <label
+            for="editUserName"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Full Name
+          </label>
+          <input
+            type="text"
+            id="editUserName"
+            required
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="John Doe"
+          />
+        </div>
+
+        <div>
+          <label
+            for="editUserPassword"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            New Password (optional)
+          </label>
+          <input
+            type="password"
+            id="editUserPassword"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="Leave blank to keep current password"
+          />
+        </div>
+
+        <div>
+          <label
+            for="editUserRole"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Role
+          </label>
+          <select
+            id="editUserRole"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+          >
+            <option value="student">Student</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="editAdmissionNo"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Admission No.
+          </label>
+          <input
+            type="text"
+            id="editAdmissionNo"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="ADM12345"
+          />
+        </div>
+
+        <div>
+          <label
+            for="editEmail"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Email
+          </label>
+          <input
+            type="email"
+            id="editEmail"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="student@example.com"
+          />
+        </div>
+
+        <div>
+          <label
+            for="editBranch"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Branch
+          </label>
+          <input
+            type="text"
+            id="editBranch"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="Computer Science"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label
+              for="editSection"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Section
+            </label>
+            <input
+              type="text"
+              id="editSection"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="A"
+            />
+          </div>
+
+          <div>
+            <label
+              for="editYear"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Year
+            </label>
+            <input
+              type="number"
+              id="editYear"
+              min="1"
+              max="6"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="1"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            for="editBatch"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Batch
+          </label>
+          <input
+            type="text"
+            id="editBatch"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="2024-2028"
+          />
+        </div>
+
+        <div>
+          <label
+            for="editFaculty"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Faculty
+          </label>
+          <input
+            type="text"
+            id="editFaculty"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="Dr. John Smith"
+          />
+        </div>
+
+        <div>
+          <label
+            for="editSubject"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Subject
+          </label>
+          <input
+            type="text"
+            id="editSubject"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="Data Structures"
+          />
+        </div>
+
+        <div>
+          <label
+            for="editSubjectCode"
+            class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+          >
+            Subject Code
+          </label>
+          <input
+            type="text"
+            id="editSubjectCode"
+            class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            placeholder="CS201"
+          />
+        </div>
+
+        <div
+          id="editErrorMessage"
+          class="hidden p-3 bg-red-900/20 border border-red-500"
+        >
+          <p class="text-sm text-red-400 font-mono"></p>
+        </div>
+
+        <div class="flex space-x-3 pt-4">
+          <button
+            type="button"
+            id="cancelEditBtn"
+            class="flex-1 py-3 font-bold transition-all border border-gray-600 text-gray-400 hover:bg-gray-800 hover:text-white uppercase tracking-wider font-mono"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-3 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 uppercase tracking-wider font-mono border border-primary-400"
+          >
+            Update
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Delete User -->
+  <div
+    id="confirmDeleteUserModal"
+    class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden p-4 backdrop-blur-sm"
+  >
+    <div
+      class="bg-gray-900 border-2 border-red-500 p-6 max-w-md w-full max-h-[90vh] overflow-y-auto text-center shadow-[0_0_30px_rgba(239,68,68,0.2)] relative"
+    >
+      <div class="absolute top-0 left-0 w-full h-1 bg-red-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-red-500"></div>
+
+      <div class="text-4xl mb-4 font-mono text-red-500">[DELETE]</div>
+      <h3
+        class="text-xl font-bold mb-4 text-red-500 font-mono uppercase tracking-wider"
+      >
+        Confirm Deletion
+      </h3>
+      <p
+        id="confirmDeleteUserMessage"
+        class="text-sm text-gray-400 mb-6 font-mono"
+      >
+      </p>
+      <div class="flex space-x-3">
+        <button
+          id="cancelDeleteUserBtn"
+          class="flex-1 py-3 px-4 border border-gray-600 text-gray-400 hover:bg-gray-800 hover:text-white font-bold uppercase tracking-wider transition-colors font-mono"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirmDeleteUserBtn"
+          class="flex-1 py-3 px-4 bg-red-600 hover:bg-red-500 text-black font-bold uppercase tracking-wider transition-colors border border-red-400 font-mono"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div
+    id="notificationModal"
+    class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden p-4 backdrop-blur-sm"
+  >
+    <div
+      class="bg-gray-900 border-2 border-primary-500 p-6 max-w-md w-full max-h-[90vh] overflow-y-auto text-center shadow-[0_0_30px_rgba(0,255,0,0.2)] relative"
+    >
+      <div class="absolute top-0 left-0 w-full h-1 bg-primary-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-primary-500"></div>
+
+      <div
+        id="notificationIcon"
+        class="text-4xl mb-4 font-mono text-primary-500"
+      >
+        [INFO]
+      </div>
+      <h3
+        class="text-xl font-bold mb-4 text-primary-500 font-mono uppercase tracking-wider"
+        id="notificationTitle"
+      >
+        Notification
+      </h3>
+      <p class="text-sm text-gray-400 mb-6 font-mono" id="notificationMessage">
+      </p>
+      <button
+        id="notificationOkBtn"
+        class="w-full py-3 px-4 bg-primary-600 hover:bg-primary-500 text-black font-bold uppercase tracking-wider transition-colors border border-primary-400 font-mono"
+      >
+        ACKNOWLEDGE
+      </button>
+    </div>
+  </div>
+
+  <script>
+    interface User {
+      id: number;
+      userId: string;
+      name: string;
+      role: string;
+      createdAt: string;
+      admissionNo: string | null;
+      branch: string | null;
+      section: string | null;
+      year: number | null;
+      faculty: string | null;
+      subject: string | null;
+      subjectCode: string | null;
+      email: string | null;
+      batch: string | null;
+    }
+
+    const createUserBtn = document.getElementById("createUserBtn");
+    const createUserModal = document.getElementById("createUserModal");
+    const createUserForm = document.getElementById(
+      "createUserForm"
+    ) as HTMLFormElement;
+    const cancelBtn = document.getElementById("cancelBtn");
+    const createErrorMessage = document.getElementById("createErrorMessage");
+
+    const editUserModal = document.getElementById("editUserModal");
+    const editUserForm = document.getElementById(
+      "editUserForm"
+    ) as HTMLFormElement;
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const editErrorMessage = document.getElementById("editErrorMessage");
+
+    async function loadUsers() {
+      try {
+        const response = await fetch("/api/users");
+        const users: User[] = await response.json();
+
+        const tbody = document.getElementById("usersBody");
+        const loading = document.getElementById("loadingState");
+
+        if (tbody && loading) {
+          loading.style.display = "none";
+
+          if (users.length === 0) {
+            tbody.innerHTML = `
+              <tr>
+                <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                  No users found.
+                </td>
+              </tr>
+            `;
+            return;
+          }
+
+          tbody.innerHTML = users
+            .map((user) => {
+              const date = new Date(user.createdAt);
+              const roleColor =
+                user.role === "admin"
+                  ? "text-yellow-500 border-yellow-500"
+                  : "text-primary-500 border-primary-500";
+              const userDataJson = JSON.stringify(user).replace(/'/g, "\\'");
+
+              return `
+              <tr class="user-row hover:bg-gray-800/50 transition-colors border-b border-gray-800">
+                <td class="px-6 py-4 font-mono text-gray-300">
+                  ${user.userId}
+                </td>
+                <td class="px-6 py-4 font-bold text-gray-100 font-mono">
+                  ${user.name}
+                </td>
+                <td class="px-6 py-4">
+                  <span class="text-xs font-bold px-3 py-1 border ${roleColor} uppercase tracking-wider font-mono">
+                    ${user.role}
+                  </span>
+                </td>
+                <td class="px-6 py-4 text-sm text-gray-400 font-mono">
+                  ${date.toLocaleDateString()}
+                </td>
+                <td class="px-6 py-4">
+                  <div class="flex space-x-2">
+                    <button
+                      onclick='editUser(${userDataJson})'
+                      class="text-primary-500 hover:text-primary-400 text-xs font-bold px-3 py-1 border border-primary-500 hover:bg-primary-500/10 transition-colors uppercase tracking-wider font-mono"
+                    >
+                      [EDIT]
+                    </button>
+                    <button
+                      onclick="deleteUser(${user.id}, '${user.userId}')"
+                      class="text-red-500 hover:text-red-400 text-xs font-bold px-3 py-1 border border-red-500 hover:bg-red-500/10 transition-colors uppercase tracking-wider font-mono"
+                    >
+                      [DELETE]
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+            })
+            .join("");
+        }
+      } catch (error) {
+        console.error("Error loading users:", error);
+      }
+    }
+
+    createUserBtn?.addEventListener("click", () => {
+      createUserModal?.classList.remove("hidden");
+    });
+
+    cancelBtn?.addEventListener("click", () => {
+      createUserModal?.classList.add("hidden");
+      createUserForm.reset();
+      createErrorMessage?.classList.add("hidden");
+    });
+
+    cancelEditBtn?.addEventListener("click", () => {
+      editUserModal?.classList.add("hidden");
+      editUserForm.reset();
+      editErrorMessage?.classList.add("hidden");
+    });
+
+    createUserForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const formData = new FormData(createUserForm);
+      const userId = document.getElementById("newUserId") as HTMLInputElement;
+      const name = document.getElementById("newUserName") as HTMLInputElement;
+      const password = document.getElementById(
+        "newUserPassword"
+      ) as HTMLInputElement;
+      const role = document.getElementById("newUserRole") as HTMLSelectElement;
+      const admissionNo = document.getElementById(
+        "newAdmissionNo"
+      ) as HTMLInputElement;
+      const email = document.getElementById("newEmail") as HTMLInputElement;
+      const branch = document.getElementById("newBranch") as HTMLInputElement;
+      const section = document.getElementById("newSection") as HTMLInputElement;
+      const year = document.getElementById("newYear") as HTMLInputElement;
+      const batch = document.getElementById("newBatch") as HTMLInputElement;
+      const faculty = document.getElementById("newFaculty") as HTMLInputElement;
+      const subject = document.getElementById("newSubject") as HTMLInputElement;
+      const subjectCode = document.getElementById(
+        "newSubjectCode"
+      ) as HTMLInputElement;
+
+      try {
+        const response = await fetch("/api/users", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            userId: userId.value,
+            name: name.value,
+            password: password.value,
+            role: role.value,
+            admissionNo: admissionNo.value,
+            email: email.value,
+            branch: branch.value,
+            section: section.value,
+            year: year.value,
+            batch: batch.value,
+            faculty: faculty.value,
+            subject: subject.value,
+            subjectCode: subjectCode.value,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          createUserModal?.classList.add("hidden");
+          createUserForm.reset();
+          createErrorMessage?.classList.add("hidden");
+          loadUsers();
+        } else {
+          createErrorMessage?.classList.remove("hidden");
+          createErrorMessage!.querySelector("p")!.textContent =
+            data.error || "Failed to create user";
+        }
+      } catch (error) {
+        createErrorMessage?.classList.remove("hidden");
+        createErrorMessage!.querySelector("p")!.textContent =
+          "Network error. Please try again.";
+      }
+    });
+
+    editUserForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const userId = document.getElementById("editUserId") as HTMLInputElement;
+      const name = document.getElementById("editUserName") as HTMLInputElement;
+      const password = document.getElementById(
+        "editUserPassword"
+      ) as HTMLInputElement;
+      const role = document.getElementById("editUserRole") as HTMLSelectElement;
+      const admissionNo = document.getElementById(
+        "editAdmissionNo"
+      ) as HTMLInputElement;
+      const email = document.getElementById("editEmail") as HTMLInputElement;
+      const branch = document.getElementById("editBranch") as HTMLInputElement;
+      const section = document.getElementById(
+        "editSection"
+      ) as HTMLInputElement;
+      const year = document.getElementById("editYear") as HTMLInputElement;
+      const batch = document.getElementById("editBatch") as HTMLInputElement;
+      const faculty = document.getElementById(
+        "editFaculty"
+      ) as HTMLInputElement;
+      const subject = document.getElementById(
+        "editSubject"
+      ) as HTMLInputElement;
+      const subjectCode = document.getElementById(
+        "editSubjectCode"
+      ) as HTMLInputElement;
+
+      try {
+        const response = await fetch(`/api/users?id=${userId.value}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: name.value,
+            password: password.value || undefined,
+            role: role.value,
+            admissionNo: admissionNo.value,
+            email: email.value,
+            branch: branch.value,
+            section: section.value,
+            year: year.value,
+            batch: batch.value,
+            faculty: faculty.value,
+            subject: subject.value,
+            subjectCode: subjectCode.value,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          editUserModal?.classList.add("hidden");
+          editUserForm.reset();
+          editErrorMessage?.classList.add("hidden");
+          loadUsers();
+        } else {
+          editErrorMessage?.classList.remove("hidden");
+          editErrorMessage!.querySelector("p")!.textContent =
+            data.error || "Failed to update user";
+        }
+      } catch (error) {
+        editErrorMessage?.classList.remove("hidden");
+        editErrorMessage!.querySelector("p")!.textContent =
+          "Network error. Please try again.";
+      }
+    });
+
+    // Global functions for edit and delete
+    window.editUser = (user: User) => {
+      const editUserId = document.getElementById(
+        "editUserId"
+      ) as HTMLInputElement;
+      const editUserName = document.getElementById(
+        "editUserName"
+      ) as HTMLInputElement;
+      const editUserRole = document.getElementById(
+        "editUserRole"
+      ) as HTMLSelectElement;
+      const editUserPassword = document.getElementById(
+        "editUserPassword"
+      ) as HTMLInputElement;
+      const editAdmissionNo = document.getElementById(
+        "editAdmissionNo"
+      ) as HTMLInputElement;
+      const editEmail = document.getElementById(
+        "editEmail"
+      ) as HTMLInputElement;
+      const editBranch = document.getElementById(
+        "editBranch"
+      ) as HTMLInputElement;
+      const editSection = document.getElementById(
+        "editSection"
+      ) as HTMLInputElement;
+      const editYear = document.getElementById("editYear") as HTMLInputElement;
+      const editBatch = document.getElementById(
+        "editBatch"
+      ) as HTMLInputElement;
+      const editFaculty = document.getElementById(
+        "editFaculty"
+      ) as HTMLInputElement;
+      const editSubject = document.getElementById(
+        "editSubject"
+      ) as HTMLInputElement;
+      const editSubjectCode = document.getElementById(
+        "editSubjectCode"
+      ) as HTMLInputElement;
+
+      editUserId.value = user.id.toString();
+      editUserName.value = user.name;
+      editUserRole.value = user.role;
+      editUserPassword.value = "";
+      editAdmissionNo.value = user.admissionNo || "";
+      editEmail.value = user.email || "";
+      editBranch.value = user.branch || "";
+      editSection.value = user.section || "";
+      editYear.value = user.year?.toString() || "";
+      editBatch.value = user.batch || "";
+      editFaculty.value = user.faculty || "";
+      editSubject.value = user.subject || "";
+      editSubjectCode.value = user.subjectCode || "";
+      editErrorMessage?.classList.add("hidden");
+
+      editUserModal?.classList.remove("hidden");
+    };
+
+    window.deleteUser = async (userId: number, userName: string) => {
+      // Show confirmation modal instead of confirm dialog
+      const confirmDeleteUserModal = document.getElementById(
+        "confirmDeleteUserModal"
+      );
+      const confirmDeleteUserMessage = document.getElementById(
+        "confirmDeleteUserMessage"
+      );
+      const cancelDeleteUserBtn = document.getElementById(
+        "cancelDeleteUserBtn"
+      );
+      const confirmDeleteUserBtn = document.getElementById(
+        "confirmDeleteUserBtn"
+      );
+
+      confirmDeleteUserMessage.textContent = `Are you sure you want to delete user "${userName}"? This action cannot be undone.`;
+      confirmDeleteUserModal.classList.remove("hidden");
+
+      // Handle cancel
+      cancelDeleteUserBtn.onclick = () => {
+        confirmDeleteUserModal.classList.add("hidden");
+      };
+
+      // Handle confirm delete
+      confirmDeleteUserBtn.onclick = async () => {
+        confirmDeleteUserModal.classList.add("hidden");
+
+        try {
+          const response = await fetch(`/api/users?id=${userId}`, {
+            method: "DELETE",
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            loadUsers();
+            showNotification("✅", "Success", "User deleted successfully.");
+          } else {
+            showNotification(
+              "❌",
+              "Error",
+              data.error || "Failed to delete user"
+            );
+          }
+        } catch (error) {
+          showNotification(
+            "❌",
+            "Network Error",
+            "Network error. Please try again."
+          );
+        }
+      };
+
+      // Handle outside click
+      confirmDeleteUserModal.addEventListener("click", (e) => {
+        if (e.target === confirmDeleteUserModal) {
+          confirmDeleteUserModal.classList.add("hidden");
+        }
+      });
+    };
+
+    function showNotification(icon: string, title: string, message: string) {
+      const notificationModal = document.getElementById("notificationModal");
+      const notificationIcon = document.getElementById("notificationIcon");
+      const notificationTitle = document.getElementById("notificationTitle");
+      const notificationMessage = document.getElementById(
+        "notificationMessage"
+      );
+      const notificationOkBtn = document.getElementById("notificationOkBtn");
+
+      notificationIcon.textContent = icon;
+      notificationTitle.textContent = title;
+      notificationMessage.textContent = message;
+      notificationModal.classList.remove("hidden");
+
+      notificationOkBtn.onclick = () => {
+        notificationModal.classList.add("hidden");
+      };
+
+      // Handle outside click
+      notificationModal.addEventListener("click", (e) => {
+        if (e.target === notificationModal) {
+          notificationModal.classList.add("hidden");
+        }
+      });
+    }
+
+    // Button hover effects
+    createUserBtn?.addEventListener("mouseenter", () => {
+      createUserBtn.style.transform = "scale(1.03)";
+    });
+
+    createUserBtn?.addEventListener("mouseleave", () => {
+      createUserBtn.style.transform = "scale(1)";
+    });
+
+    loadUsers();
+  </script>
+
+  <style>
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+  </style>
+</Layout>

@@ -1,0 +1,952 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navigation from "../../components/Navigation.astro";
+import { getAuthenticatedUser } from "../../lib/auth";
+
+const user = await getAuthenticatedUser(Astro.request);
+
+if (!user || user.role !== "admin") {
+  return Astro.redirect("/login");
+}
+---
+
+<Layout title="Manage Challenges">
+  <Navigation
+    currentPage="challenges"
+    userRole={user.role}
+    userName={user.name}
+  />
+
+  <main class="max-w-7xl mx-auto px-8 py-12">
+    <div class="mb-8 flex items-center justify-between">
+      <div>
+        <h1
+          class="text-5xl font-bold mb-4 text-gray-100 font-mono uppercase tracking-tighter"
+        >
+          <span class="text-primary-500 mr-2">></span>Manage Challenges
+        </h1>
+        <p
+          class="text-lg text-gray-400 font-mono border-l-2 border-gray-800 pl-4"
+        >
+          Create and manage coding challenges
+        </p>
+      </div>
+
+      <button
+        id="createChallengeBtn"
+        class="px-6 py-3 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 hover:shadow-[0_0_15px_rgba(0,255,0,0.4)] uppercase tracking-widest border border-primary-400 font-mono"
+      >
+        [NEW_CHALLENGE]
+      </button>
+    </div>
+
+    <!-- Challenges Grid -->
+    <div id="challengesList" class="grid gap-6 md:grid-cols-2"></div>
+
+    <div id="loadingState" class="text-center py-12">
+      <div
+        class="inline-block h-8 w-8 animate-spin border-4 border-solid border-primary-500 border-r-transparent"
+      >
+      </div>
+      <p class="mt-4 text-gray-400 font-mono animate-pulse">
+        Loading challenges...
+      </p>
+    </div>
+  </main>
+
+  <!-- Create Challenge Modal -->
+  <div
+    id="createChallengeModal"
+    class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
+  >
+    <div
+      class="w-full max-w-3xl max-h-[95vh] p-6 bg-gray-900 border-2 border-primary-500 overflow-y-auto shadow-[0_0_30px_rgba(0,255,0,0.2)] relative"
+    >
+      <!-- <div class="absolute top-0 left-0 w-full h-1 bg-primary-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-primary-500"></div> -->
+
+      <h2
+        class="text-2xl font-bold mb-6 text-primary-500 font-mono uppercase tracking-wider"
+      >
+        [NEW_CHALLENGE_ENTRY]
+      </h2>
+
+      <form id="createChallengeForm" class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label
+              for="challengeTitle"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Title
+            </label>
+            <input
+              type="text"
+              id="challengeTitle"
+              required
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="e.g., Missing Semicolon in JavaScript"
+            />
+          </div>
+
+          <div class="col-span-2">
+            <label
+              for="challengeDescription"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Description
+            </label>
+            <textarea
+              id="challengeDescription"
+              required
+              rows="3"
+              class="w-full px-4 py-3 outline-none resize-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="Describe what students need to fix..."></textarea>
+          </div>
+
+          <div>
+            <label
+              for="challengeLanguage"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Language
+            </label>
+            <select
+              id="challengeLanguage"
+              required
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            >
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="java">Java</option>
+              <option value="cpp">C++</option>
+              <option value="csharp">C#</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="challengeDifficulty"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Difficulty
+            </label>
+            <select
+              id="challengeDifficulty"
+              required
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            >
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="challengePoints"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Points
+            </label>
+            <input
+              type="number"
+              id="challengePoints"
+              required
+              value="100"
+              min="1"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            />
+          </div>
+
+          <div>
+            <label
+              for="challengeTimeLimit"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Time Limit (seconds)
+            </label>
+            <input
+              type="number"
+              id="challengeTimeLimit"
+              required
+              value="600"
+              min="60"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            />
+          </div>
+
+          <div class="col-span-2">
+            <label
+              for="codeSnippet"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Code Snippet (with errors)
+            </label>
+            <textarea
+              id="codeSnippet"
+              required
+              rows="8"
+              class="w-full px-4 py-3 outline-none resize-none bg-black border border-gray-700 text-gray-100 font-mono text-sm leading-6 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="Enter the code with syntax errors..."></textarea>
+          </div>
+
+          <div class="col-span-2">
+            <label
+              for="correctCode"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Correct Code
+            </label>
+            <textarea
+              id="correctCode"
+              required
+              rows="8"
+              class="w-full px-4 py-3 outline-none resize-none bg-black border border-gray-700 text-gray-100 font-mono text-sm leading-6 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="Enter the corrected code..."></textarea>
+          </div>
+        </div>
+
+        <div
+          id="createChallengeError"
+          class="hidden p-3 bg-red-900/20 border border-red-500"
+        >
+          <p class="text-sm text-red-400 font-mono"></p>
+        </div>
+
+        <div class="flex space-x-3 pt-4">
+          <button
+            type="button"
+            id="cancelChallengeBtn"
+            class="flex-1 py-3 font-bold transition-all border border-gray-600 text-gray-400 hover:bg-gray-800 hover:text-white uppercase tracking-wider font-mono"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-3 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 uppercase tracking-wider font-mono border border-primary-400"
+          >
+            Create
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Challenge Modal -->
+  <div
+    id="editChallengeModal"
+    class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
+  >
+    <div
+      class="w-full max-w-3xl max-h-[95vh] p-6 bg-gray-900 border-2 border-primary-500 overflow-y-auto shadow-[0_0_30px_rgba(0,255,0,0.2)] relative"
+    >
+      <!-- <div class="absolute top-0 left-0 w-full h-1 bg-primary-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-primary-500"></div> -->
+
+      <h2
+        class="text-2xl font-bold mb-6 text-primary-500 font-mono uppercase tracking-wider"
+      >
+        [EDIT_CHALLENGE_DATA]
+      </h2>
+
+      <form id="editChallengeForm" class="space-y-4">
+        <input type="hidden" id="editChallengeId" />
+
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label
+              for="editChallengeTitle"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Title
+            </label>
+            <input
+              type="text"
+              id="editChallengeTitle"
+              required
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="e.g., Missing Semicolon in JavaScript"
+            />
+          </div>
+
+          <div class="col-span-2">
+            <label
+              for="editChallengeDescription"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Description
+            </label>
+            <textarea
+              id="editChallengeDescription"
+              required
+              rows="3"
+              class="w-full px-4 py-3 outline-none resize-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="Describe what students need to fix..."></textarea>
+          </div>
+
+          <div>
+            <label
+              for="editChallengeLanguage"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Language
+            </label>
+            <select
+              id="editChallengeLanguage"
+              required
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            >
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="java">Java</option>
+              <option value="cpp">C++</option>
+              <option value="csharp">C#</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="editChallengeDifficulty"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Difficulty
+            </label>
+            <select
+              id="editChallengeDifficulty"
+              required
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            >
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="editChallengePoints"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Points
+            </label>
+            <input
+              type="number"
+              id="editChallengePoints"
+              required
+              min="1"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            />
+          </div>
+
+          <div>
+            <label
+              for="editChallengeTimeLimit"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Time Limit (seconds)
+            </label>
+            <input
+              type="number"
+              id="editChallengeTimeLimit"
+              required
+              min="60"
+              class="w-full px-4 py-3 outline-none bg-black border border-gray-700 text-gray-100 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+            />
+          </div>
+
+          <div class="col-span-2">
+            <label
+              for="editCodeSnippet"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Code Snippet (with errors)
+            </label>
+            <textarea
+              id="editCodeSnippet"
+              required
+              rows="8"
+              class="w-full px-4 py-3 outline-none resize-none bg-black border border-gray-700 text-gray-100 font-mono text-sm leading-6 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="Enter the code with syntax errors..."></textarea>
+          </div>
+
+          <div class="col-span-2">
+            <label
+              for="editCorrectCode"
+              class="block text-xs font-bold mb-2 text-gray-500 uppercase tracking-widest font-mono"
+            >
+              Correct Code
+            </label>
+            <textarea
+              id="editCorrectCode"
+              required
+              rows="8"
+              class="w-full px-4 py-3 outline-none resize-none bg-black border border-gray-700 text-gray-100 font-mono text-sm leading-6 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all"
+              placeholder="Enter the corrected code..."></textarea>
+          </div>
+
+          <div class="col-span-2">
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input
+                type="checkbox"
+                id="editChallengeActive"
+                class="rounded bg-black border-gray-700 text-primary-500 focus:ring-primary-500 focus:ring-2"
+              />
+              <span
+                class="text-xs font-bold text-gray-500 uppercase tracking-widest font-mono"
+              >
+                Active
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div
+          id="editChallengeError"
+          class="hidden p-3 bg-red-900/20 border border-red-500"
+        >
+          <p class="text-sm text-red-400 font-mono"></p>
+        </div>
+
+        <div class="flex space-x-3 pt-4">
+          <button
+            type="button"
+            id="cancelEditChallengeBtn"
+            class="flex-1 py-3 font-bold transition-all border border-gray-600 text-gray-400 hover:bg-gray-800 hover:text-white uppercase tracking-wider font-mono"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-3 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 uppercase tracking-wider font-mono border border-primary-400"
+          >
+            Update
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Delete Challenge -->
+  <div
+    id="confirmDeleteModal"
+    class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden p-4 backdrop-blur-sm"
+  >
+    <div
+      class="bg-gray-900 border-2 border-red-500 p-6 max-w-md w-full max-h-[90vh] overflow-y-auto text-center shadow-[0_0_30px_rgba(239,68,68,0.2)] relative"
+    >
+      <!-- <div class="absolute top-0 left-0 w-full h-1 bg-red-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-red-500"></div> -->
+
+      <div class="text-4xl mb-4 font-mono text-red-500">[DELETE]</div>
+      <h3
+        class="text-xl font-bold mb-4 text-red-500 font-mono uppercase tracking-wider"
+      >
+        Confirm Deletion
+      </h3>
+      <p id="confirmDeleteMessage" class="text-sm text-gray-400 mb-6 font-mono">
+      </p>
+      <div class="flex space-x-3">
+        <button
+          id="cancelDeleteBtn"
+          class="flex-1 py-3 px-4 border border-gray-600 text-gray-400 hover:bg-gray-800 hover:text-white font-bold uppercase tracking-wider transition-colors font-mono"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirmDeleteBtn"
+          class="flex-1 py-3 px-4 bg-red-600 hover:bg-red-500 text-black font-bold uppercase tracking-wider transition-colors border border-red-400 font-mono"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div
+    id="notificationModal"
+    class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden p-4 backdrop-blur-sm"
+  >
+    <div
+      class="bg-gray-900 border-2 border-primary-500 p-6 max-w-md w-full max-h-[90vh] overflow-y-auto text-center shadow-[0_0_30px_rgba(0,255,0,0.2)] relative"
+    >
+      <!-- <div class="absolute top-0 left-0 w-full h-1 bg-primary-500"></div>
+      <div class="absolute bottom-0 left-0 w-full h-1 bg-primary-500"></div> -->
+
+      <div
+        id="notificationIcon"
+        class="text-4xl mb-4 font-mono text-primary-500"
+      >
+        [INFO]
+      </div>
+      <h3
+        class="text-xl font-bold mb-4 text-primary-500 font-mono uppercase tracking-wider"
+        id="notificationTitle"
+      >
+        Notification
+      </h3>
+      <p class="text-sm text-gray-400 mb-6 font-mono" id="notificationMessage">
+      </p>
+      <button
+        id="notificationOkBtn"
+        class="w-full py-3 px-4 bg-primary-600 hover:bg-primary-500 text-black font-bold uppercase tracking-wider transition-colors border border-primary-400 font-mono"
+      >
+        ACKNOWLEDGE
+      </button>
+    </div>
+  </div>
+
+  <script>
+    interface Challenge {
+      id: number;
+      title: string;
+      description: string;
+      language: string;
+      difficulty: "easy" | "medium" | "hard";
+      points: number;
+      timeLimit: number;
+      isActive: boolean;
+    }
+
+    const difficultyColors = {
+      easy: "#22C55E",
+      medium: "#F59E0B",
+      hard: "#EF4444",
+    };
+
+    const createChallengeBtn = document.getElementById("createChallengeBtn");
+    const createChallengeModal = document.getElementById(
+      "createChallengeModal",
+    );
+    const createChallengeForm = document.getElementById(
+      "createChallengeForm",
+    ) as HTMLFormElement;
+    const cancelChallengeBtn = document.getElementById("cancelChallengeBtn");
+    const createChallengeError = document.getElementById(
+      "createChallengeError",
+    );
+
+    const editChallengeModal = document.getElementById("editChallengeModal");
+    const editChallengeForm = document.getElementById(
+      "editChallengeForm",
+    ) as HTMLFormElement;
+    const cancelEditChallengeBtn = document.getElementById(
+      "cancelEditChallengeBtn",
+    );
+    const editChallengeError = document.getElementById("editChallengeError");
+
+    async function loadChallenges() {
+      try {
+        const response = await fetch("/api/challenges");
+        const challenges: Challenge[] = await response.json();
+
+        const container = document.getElementById("challengesList");
+        const loading = document.getElementById("loadingState");
+
+        if (container && loading) {
+          loading.style.display = "none";
+
+          if (challenges.length === 0) {
+            container.innerHTML = `
+              <div class="col-span-2 text-center py-12 text-gray-400">
+                <p>No challenges created yet.</p>
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = challenges
+            .map(
+              (challenge) => `
+            <div class="challenge-card p-6 border transition-all ${challenge.isActive ? "bg-gray-900 border-gray-800 hover:border-primary-500" : "bg-gray-900/60 border-gray-700 hover:border-gray-600"} ${!challenge.isActive ? "opacity-60" : ""} group relative overflow-hidden">
+              ${challenge.isActive ? '<div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><span class="text-6xl font-mono text-primary-500">CH</span></div>' : ""}
+              <div class="mb-4 relative z-10">
+                <h3 class="text-xl font-bold mb-2 ${challenge.isActive ? "text-gray-100 group-hover:text-primary-500" : "text-gray-300"} font-mono uppercase tracking-wider">
+                  <span class="text-primary-500 mr-2">></span>${challenge.title}
+                </h3>
+                <p class="text-sm mb-3 text-gray-400 font-mono border-l-2 border-gray-800 pl-3">
+                  ${challenge.description}
+                </p>
+              </div>
+              
+              <div class="flex items-center justify-between relative z-10">
+                <div class="flex items-center space-x-4">
+                  <span class="text-xs font-bold px-3 py-1 border uppercase tracking-wider font-mono"
+                        style="border-color: ${difficultyColors[challenge.difficulty]}; color: ${difficultyColors[challenge.difficulty]};">
+                    [${challenge.difficulty}]
+                  </span>
+                  <span class="text-xs font-mono text-gray-400 uppercase">
+                    ${challenge.language}
+                  </span>
+                  ${!challenge.isActive ? '<span class="text-xs font-bold px-3 py-1 border border-red-500 text-red-500 uppercase tracking-wider font-mono">[INACTIVE]</span>' : ""}
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                  <span class="text-sm font-bold text-primary-500 font-mono">
+                    ${challenge.points} PTS
+                  </span>
+                  <span class="text-sm font-mono text-gray-400">
+                    ${Math.floor(challenge.timeLimit / 60)}:${(challenge.timeLimit % 60).toString().padStart(2, "0")}
+                  </span>
+                </div>
+              </div>
+              
+              <div class="mt-4 pt-4 border-t border-gray-800 flex space-x-2 relative z-10">
+                <button
+                  onclick="editChallenge(${challenge.id})"
+                  class="text-primary-500 hover:text-primary-400 text-xs font-bold px-3 py-1 border border-primary-500 hover:bg-primary-500/10 transition-colors uppercase tracking-wider font-mono"
+                >
+                  [EDIT]
+                </button>
+                <button
+                  onclick="deleteChallenge(${challenge.id}, '${challenge.title}')"
+                  class="text-red-500 hover:text-red-400 text-xs font-bold px-3 py-1 border border-red-500 hover:bg-red-500/10 transition-colors uppercase tracking-wider font-mono"
+                >
+                  [DELETE]
+                </button>
+              </div>
+            </div>
+          `,
+            )
+            .join("");
+        }
+      } catch (error) {
+        console.error("Error loading challenges:", error);
+      }
+    }
+
+    createChallengeBtn?.addEventListener("click", () => {
+      createChallengeModal?.classList.remove("hidden");
+    });
+
+    cancelChallengeBtn?.addEventListener("click", () => {
+      createChallengeModal?.classList.add("hidden");
+      createChallengeForm.reset();
+      createChallengeError?.classList.add("hidden");
+    });
+
+    cancelEditChallengeBtn?.addEventListener("click", () => {
+      editChallengeModal?.classList.add("hidden");
+      editChallengeForm.reset();
+      editChallengeError?.classList.add("hidden");
+    });
+
+    createChallengeForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const title = (
+        document.getElementById("challengeTitle") as HTMLInputElement
+      ).value;
+      const description = (
+        document.getElementById("challengeDescription") as HTMLTextAreaElement
+      ).value;
+      const language = (
+        document.getElementById("challengeLanguage") as HTMLSelectElement
+      ).value;
+      const difficulty = (
+        document.getElementById("challengeDifficulty") as HTMLSelectElement
+      ).value;
+      const points = parseInt(
+        (document.getElementById("challengePoints") as HTMLInputElement).value,
+      );
+      const timeLimit = parseInt(
+        (document.getElementById("challengeTimeLimit") as HTMLInputElement)
+          .value,
+      );
+      const codeSnippet = (
+        document.getElementById("codeSnippet") as HTMLTextAreaElement
+      ).value;
+      const correctCode = (
+        document.getElementById("correctCode") as HTMLTextAreaElement
+      ).value;
+
+      try {
+        const response = await fetch("/api/challenges", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title,
+            description,
+            language,
+            difficulty,
+            points,
+            timeLimit,
+            codeSnippet,
+            correctCode,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          createChallengeModal?.classList.add("hidden");
+          createChallengeForm.reset();
+          createChallengeError?.classList.add("hidden");
+          loadChallenges();
+        } else {
+          createChallengeError?.classList.remove("hidden");
+          createChallengeError!.querySelector("p")!.textContent =
+            data.error || "Failed to create challenge";
+        }
+      } catch (error) {
+        createChallengeError?.classList.remove("hidden");
+        createChallengeError!.querySelector("p")!.textContent =
+          "Network error. Please try again.";
+      }
+    });
+
+    editChallengeForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const challengeId = (
+        document.getElementById("editChallengeId") as HTMLInputElement
+      ).value;
+      const title = (
+        document.getElementById("editChallengeTitle") as HTMLInputElement
+      ).value;
+      const description = (
+        document.getElementById(
+          "editChallengeDescription",
+        ) as HTMLTextAreaElement
+      ).value;
+      const language = (
+        document.getElementById("editChallengeLanguage") as HTMLSelectElement
+      ).value;
+      const difficulty = (
+        document.getElementById("editChallengeDifficulty") as HTMLSelectElement
+      ).value;
+      const points = parseInt(
+        (document.getElementById("editChallengePoints") as HTMLInputElement)
+          .value,
+      );
+      const timeLimit = parseInt(
+        (document.getElementById("editChallengeTimeLimit") as HTMLInputElement)
+          .value,
+      );
+      const codeSnippet = (
+        document.getElementById("editCodeSnippet") as HTMLTextAreaElement
+      ).value;
+      const correctCode = (
+        document.getElementById("editCorrectCode") as HTMLTextAreaElement
+      ).value;
+      const isActive = (
+        document.getElementById("editChallengeActive") as HTMLInputElement
+      ).checked;
+
+      try {
+        const response = await fetch(`/api/challenges?id=${challengeId}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title,
+            description,
+            language,
+            difficulty,
+            points,
+            timeLimit,
+            codeSnippet,
+            correctCode,
+            isActive,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          editChallengeModal?.classList.add("hidden");
+          editChallengeForm.reset();
+          editChallengeError?.classList.add("hidden");
+          loadChallenges();
+        } else {
+          editChallengeError?.classList.remove("hidden");
+          editChallengeError!.querySelector("p")!.textContent =
+            data.error || "Failed to update challenge";
+        }
+      } catch (error) {
+        editChallengeError?.classList.remove("hidden");
+        editChallengeError!.querySelector("p")!.textContent =
+          "Network error. Please try again.";
+      }
+    });
+
+    // Global functions for edit and delete
+    (window as any).editChallenge = (challengeId: number) => {
+      // Fetch challenge details
+      fetch("/api/challenges")
+        .then((response) => response.json())
+        .then((challenges) => {
+          const challenge = challenges.find((c: any) => c.id === challengeId);
+          if (!challenge) return;
+
+          const editChallengeId = document.getElementById(
+            "editChallengeId",
+          ) as HTMLInputElement;
+          const editChallengeTitle = document.getElementById(
+            "editChallengeTitle",
+          ) as HTMLInputElement;
+          const editChallengeDescription = document.getElementById(
+            "editChallengeDescription",
+          ) as HTMLTextAreaElement;
+          const editChallengeLanguage = document.getElementById(
+            "editChallengeLanguage",
+          ) as HTMLSelectElement;
+          const editChallengeDifficulty = document.getElementById(
+            "editChallengeDifficulty",
+          ) as HTMLSelectElement;
+          const editChallengePoints = document.getElementById(
+            "editChallengePoints",
+          ) as HTMLInputElement;
+          const editChallengeTimeLimit = document.getElementById(
+            "editChallengeTimeLimit",
+          ) as HTMLInputElement;
+          const editCodeSnippet = document.getElementById(
+            "editCodeSnippet",
+          ) as HTMLTextAreaElement;
+          const editCorrectCode = document.getElementById(
+            "editCorrectCode",
+          ) as HTMLTextAreaElement;
+          const editChallengeActive = document.getElementById(
+            "editChallengeActive",
+          ) as HTMLInputElement;
+
+          editChallengeId.value = challengeId.toString();
+          editChallengeTitle.value = challenge.title;
+          editChallengeDescription.value = challenge.description;
+          editChallengeLanguage.value = challenge.language;
+          editChallengeDifficulty.value = challenge.difficulty;
+          editChallengePoints.value = challenge.points.toString();
+          editChallengeTimeLimit.value = challenge.timeLimit.toString();
+          editCodeSnippet.value = challenge.codeSnippet;
+          editCorrectCode.value = challenge.correctCode;
+          editChallengeActive.checked = challenge.isActive;
+          editChallengeError?.classList.add("hidden");
+
+          editChallengeModal?.classList.remove("hidden");
+        });
+    };
+
+    (window as any).deleteChallenge = async (
+      challengeId: number,
+      challengeTitle: string,
+    ) => {
+      // Show confirmation modal instead of confirm dialog
+      const confirmDeleteModal = document.getElementById("confirmDeleteModal");
+      const confirmDeleteMessage = document.getElementById(
+        "confirmDeleteMessage",
+      );
+      const cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
+      const confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
+
+      confirmDeleteMessage.textContent = `Are you sure you want to delete challenge "${challengeTitle}"? This action cannot be undone.`;
+      confirmDeleteModal.classList.remove("hidden");
+
+      // Handle cancel
+      cancelDeleteBtn.onclick = () => {
+        confirmDeleteModal.classList.add("hidden");
+      };
+
+      // Handle confirm delete
+      confirmDeleteBtn.onclick = async () => {
+        confirmDeleteModal.classList.add("hidden");
+
+        try {
+          const response = await fetch(`/api/challenges?id=${challengeId}`, {
+            method: "DELETE",
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            loadChallenges();
+            if (data.deactivated) {
+              showNotification(
+                "ℹ️",
+                "Challenge Deactivated",
+                "Challenge was deactivated because it has existing submissions.",
+              );
+            } else {
+              showNotification(
+                "✅",
+                "Success",
+                "Challenge deleted successfully.",
+              );
+            }
+          } else {
+            showNotification(
+              "❌",
+              "Error",
+              data.error || "Failed to delete challenge",
+            );
+          }
+        } catch (error) {
+          showNotification(
+            "❌",
+            "Network Error",
+            "Network error. Please try again.",
+          );
+        }
+      };
+
+      // Handle outside click
+      confirmDeleteModal.addEventListener("click", (e) => {
+        if (e.target === confirmDeleteModal) {
+          confirmDeleteModal.classList.add("hidden");
+        }
+      });
+    };
+
+    function showNotification(icon: string, title: string, message: string) {
+      const notificationModal = document.getElementById("notificationModal");
+      const notificationIcon = document.getElementById("notificationIcon");
+      const notificationTitle = document.getElementById("notificationTitle");
+      const notificationMessage = document.getElementById(
+        "notificationMessage",
+      );
+      const notificationOkBtn = document.getElementById("notificationOkBtn");
+
+      notificationIcon.textContent = icon;
+      notificationTitle.textContent = title;
+      notificationMessage.textContent = message;
+      notificationModal.classList.remove("hidden");
+
+      notificationOkBtn.onclick = () => {
+        notificationModal.classList.add("hidden");
+      };
+
+      // Handle outside click
+      notificationModal.addEventListener("click", (e) => {
+        if (e.target === notificationModal) {
+          notificationModal.classList.add("hidden");
+        }
+      });
+    }
+
+    // Button hover effects
+    createChallengeBtn?.addEventListener("mouseenter", () => {
+      createChallengeBtn.style.transform = "scale(1.03)";
+    });
+
+    createChallengeBtn?.addEventListener("mouseleave", () => {
+      createChallengeBtn.style.transform = "scale(1)";
+    });
+
+    loadChallenges();
+  </script>
+
+  <style>
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+  </style>
+</Layout>

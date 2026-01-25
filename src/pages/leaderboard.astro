@@ -1,0 +1,200 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navigation from "../components/Navigation.astro";
+import { getAuthenticatedUser } from "../lib/auth";
+
+const user = await getAuthenticatedUser(Astro.request);
+
+if (!user) {
+  return Astro.redirect("/login");
+}
+---
+
+<Layout title="Leaderboard">
+  <Navigation
+    currentPage="leaderboard"
+    userRole={user.role}
+    userName={user.name}
+  />
+
+  <main class="max-w-7xl mx-auto px-8 py-12">
+    <div class="mb-8">
+      <h1 class="text-5xl font-bold mb-4 text-gray-100">Leaderboard</h1>
+      <p class="text-lg text-gray-400">
+        See how you rank against other students
+      </p>
+    </div>
+
+    <div class="border overflow-hidden bg-gray-900 border-gray-800">
+      <table class="w-full">
+        <thead class="border-b border-gray-800 bg-gray-950">
+          <tr>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Rank
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Student
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Challenges Solved
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Total Points
+            </th>
+            <th
+              class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider font-mono"
+            >
+              Avg. Time
+            </th>
+          </tr>
+        </thead>
+        <tbody id="leaderboardBody">
+          <!-- Data will be loaded here -->
+        </tbody>
+      </table>
+
+      <div id="loadingState" class="text-center py-12">
+        <div
+          class="inline-block h-8 w-8 animate-spin border-4 border-solid border-primary-500 border-r-transparent"
+        >
+        </div>
+        <p class="mt-4 text-gray-400 font-mono animate-pulse">
+          Loading leaderboard...
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    interface LeaderboardEntry {
+      rank: number;
+      userId: string;
+      name: string;
+      totalPoints: number;
+      challengesSolved: number;
+      avgTime: number;
+      isCurrentUser: boolean;
+    }
+
+    async function loadLeaderboard() {
+      try {
+        const response = await fetch("/api/leaderboard");
+        const data: LeaderboardEntry[] = await response.json();
+
+        const tbody = document.getElementById("leaderboardBody");
+        const loading = document.getElementById("loadingState");
+
+        if (tbody && loading) {
+          loading.style.display = "none";
+
+          if (data.length === 0) {
+            tbody.innerHTML = `
+              <tr>
+                <td colspan="5" class="px-6 py-12 text-center text-gray-400 font-mono">
+                  > No leaderboard data available yet. Start solving challenges!
+                </td>
+              </tr>
+            `;
+            return;
+          }
+
+          tbody.innerHTML = data
+            .map((entry) => {
+              const rowClass = entry.isCurrentUser
+                ? "bg-primary-900/20 border-l-2 border-primary-500"
+                : "hover:bg-gray-900 border-l-2 border-transparent hover:border-gray-700";
+
+              const minutes = Math.floor(entry.avgTime / 60);
+              const seconds = entry.avgTime % 60;
+
+              let rankBadgeClass =
+                "inline-flex items-center justify-center w-8 h-8 font-bold font-mono border";
+              let rankBadgeColor = "text-gray-400 border-gray-700 bg-gray-900";
+
+              if (entry.rank === 1) {
+                rankBadgeColor =
+                  "text-yellow-400 border-yellow-400 bg-yellow-400/10 shadow-[0_0_10px_rgba(250,204,21,0.2)]";
+              } else if (entry.rank === 2) {
+                rankBadgeColor = "text-gray-300 border-gray-300 bg-gray-300/10";
+              } else if (entry.rank === 3) {
+                rankBadgeColor =
+                  "text-orange-400 border-orange-400 bg-orange-400/10";
+              }
+
+              return `
+              <tr class="leaderboard-row transition-colors border-b border-gray-800 ${rowClass}">
+                <td class="px-6 py-4">
+                  <span class="${rankBadgeClass} ${rankBadgeColor}">
+                    ${entry.rank}
+                  </span>
+                </td>
+                <td class="px-6 py-4">
+                  <div>
+                    <p class="font-medium text-gray-100 font-mono">
+                      ${entry.name}
+                      ${entry.isCurrentUser ? '<span class="text-primary-500 ml-2"><span class="animate-pulse">_</span>(You)</span>' : ""}
+                    </p>
+                    <p class="text-xs font-mono text-gray-500 uppercase tracking-wider">
+                      ID: ${entry.userId}
+                    </p>
+                  </div>
+                </td>
+                <td class="px-6 py-4 font-mono text-gray-300">
+                  ${entry.challengesSolved}
+                </td>
+                <td class="px-6 py-4 font-bold font-mono text-primary-400">
+                  ${entry.totalPoints}
+                </td>
+                <td class="px-6 py-4 font-mono text-gray-400">
+                  ${minutes}:${seconds.toString().padStart(2, "0")}
+                </td>
+              </tr>
+            `;
+            })
+            .join("");
+
+          // No need for manual styling since we're using Tailwind classes now
+        }
+      } catch (error) {
+        console.error("Error loading leaderboard:", error);
+        const tbody = document.getElementById("leaderboardBody");
+        const loading = document.getElementById("loadingState");
+        if (tbody && loading) {
+          loading.style.display = "none";
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="px-6 py-12 text-center text-red-400">
+                Error loading leaderboard. Please try again later.
+              </td>
+            </tr>
+          `;
+        }
+      }
+    }
+
+    loadLeaderboard();
+
+    // Poll for updates every 5 seconds
+    setInterval(loadLeaderboard, 5000);
+  </script>
+
+  <style>
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+  </style>
+</Layout>

@@ -1,0 +1,240 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navigation from "../components/Navigation.astro";
+import { getAuthenticatedUser } from "../lib/auth";
+
+const user = await getAuthenticatedUser(Astro.request);
+
+if (!user) {
+  return Astro.redirect("/login");
+}
+
+if (user.role === "admin") {
+  return Astro.redirect("/admin");
+}
+
+// Get flash message from cookies
+const flashMessage = Astro.cookies.get("challenge_completed")?.value;
+
+if (flashMessage) {
+  Astro.cookies.delete("challenge_completed");
+}
+---
+
+<Layout title="Challenges">
+  <Navigation
+    currentPage="challenges"
+    userRole={user.role}
+    userName={user.name}
+  />
+
+  <main class="max-w-7xl mx-auto px-8 py-12">
+    <!-- Flash Message -->
+    {
+      flashMessage && (
+        <div
+          id="flashMessage"
+          class="mb-8 p-4 rounded-lg bg-primary-500/10 border border-primary-500/20 text-primary-400"
+        >
+          <div class="flex items-center space-x-2">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+              <path
+                fill-rule="evenodd"
+                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span>{flashMessage}</span>
+          </div>
+        </div>
+      )
+    }
+
+    <div class="mb-8">
+      <h1 class="text-5xl font-bold mb-4 text-gray-100">Code Challenges</h1>
+      <p class="text-lg text-gray-400">
+        Fix the syntax errors in the code snippets below. The faster you solve
+        them, the more points you earn!
+      </p>
+    </div>
+
+    <div id="challengesList" class="grid gap-6 md:grid-cols-2">
+      <!-- Challenges will be loaded here -->
+    </div>
+
+    <div id="allCompletedMessage" class="hidden text-center py-12">
+      <div class="mb-6">
+        <svg
+          class="w-16 h-16 mx-auto text-primary-500 mb-4"
+          fill="currentColor"
+          viewBox="0 0 20 20"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+            clip-rule="evenodd"></path>
+        </svg>
+        <h2 class="text-3xl font-bold text-gray-100 mb-4">
+          🎉 Congratulations!
+        </h2>
+        <p class="text-lg text-gray-400 mb-6">
+          You've completed all available challenges! Check back later for new
+          challenges.
+        </p>
+        <a
+          href="/leaderboard"
+          class="inline-flex items-center px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+        >
+          View Leaderboard 🏆
+        </a>
+      </div>
+    </div>
+
+    <div id="loadingState" class="text-center py-12">
+      <div
+        class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent border-primary-500"
+      >
+      </div>
+      <p class="mt-4 text-gray-400">Loading challenges...</p>
+    </div>
+  </main>
+
+  <script>
+    interface Challenge {
+      id: number;
+      title: string;
+      description: string;
+      language: string;
+      difficulty: "easy" | "medium" | "hard";
+      points: number;
+      timeLimit: number;
+    }
+
+    const difficultyColors = {
+      easy: "text-green-400 bg-green-400/10 border-green-400/20",
+      medium: "text-yellow-400 bg-yellow-400/10 border-yellow-400/20",
+      hard: "text-red-400 bg-red-400/10 border-red-400/20",
+    };
+
+    async function loadChallenges() {
+      try {
+        const response = await fetch("/api/challenges");
+        const challenges: Challenge[] = await response.json();
+
+        const container = document.getElementById("challengesList");
+        const loading = document.getElementById("loadingState");
+        const allCompletedMessage = document.getElementById(
+          "allCompletedMessage",
+        );
+
+        if (container && loading) {
+          loading.style.display = "none";
+
+          if (challenges.length === 0) {
+            // All challenges completed!
+            container.style.display = "none";
+            if (allCompletedMessage) {
+              allCompletedMessage.classList.remove("hidden");
+            }
+            return;
+          }
+
+          // Show challenges list and hide completion message
+          if (allCompletedMessage) {
+            allCompletedMessage.classList.add("hidden");
+          }
+
+          container.style.display = "grid";
+          container.innerHTML = challenges
+            .map(
+              (challenge) => `
+            <div class="card card-hover p-6 cursor-pointer border relative group overflow-hidden"
+                 data-challenge-id="${challenge.id}">
+              <div class="absolute top-0 right-0 p-2 opacity-20 group-hover:opacity-100 transition-opacity">
+                <span class="text-primary-500 text-xs font-mono">[EXEC]</span>
+              </div>
+              
+              <div class="flex items-start justify-between mb-4">
+                <div>
+                  <h3 class="text-xl font-bold mb-2 text-gray-100 font-mono group-hover:text-primary-400 transition-colors">
+                    <span class="text-primary-500 mr-2">></span>${challenge.title}
+                  </h3>
+                  <p class="text-sm mb-3 text-gray-400 font-mono border-l-2 border-gray-800 pl-3 group-hover:border-primary-500/50 transition-colors">
+                    ${challenge.description}
+                  </p>
+                </div>
+              </div>
+              
+              <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-800">
+                <div class="flex items-center space-x-4">
+                  <span class="text-xs font-bold px-3 py-1 uppercase border ${difficultyColors[challenge.difficulty]}">
+                    ${challenge.difficulty}
+                  </span>
+                  <span class="text-xs font-mono text-gray-500">
+                    [${challenge.language.toUpperCase()}]
+                  </span>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                  <span class="text-sm font-bold text-primary-400 font-mono">
+                    ${challenge.points} PTS
+                  </span>
+                  <span class="text-sm font-mono text-gray-400">
+                    ${Math.floor(challenge.timeLimit / 60)}:${(challenge.timeLimit % 60).toString().padStart(2, "0")}
+                  </span>
+                </div>
+              </div>
+            </div>
+          `,
+            )
+            .join("");
+
+          // Add click handlers
+          document.querySelectorAll(".card").forEach((card) => {
+            card.addEventListener("click", () => {
+              const challengeId = card.getAttribute("data-challenge-id");
+              window.location.href = `/challenge/${challengeId}`;
+            });
+          });
+        }
+      } catch (error) {
+        console.error("Error loading challenges:", error);
+        const container = document.getElementById("challengesList");
+        const loading = document.getElementById("loadingState");
+        if (container && loading) {
+          loading.style.display = "none";
+          container.innerHTML = `
+            <div class="col-span-2 text-center py-12 text-red-400">
+              <p>Error loading challenges. Please try again later.</p>
+            </div>
+          `;
+        }
+      }
+    }
+
+    // Auto-hide flash message after 5 seconds
+    const flashMessage = document.getElementById("flashMessage");
+    if (flashMessage) {
+      setTimeout(() => {
+        flashMessage.style.opacity = "0";
+        setTimeout(() => {
+          flashMessage.style.display = "none";
+        }, 300);
+      }, 5000);
+    }
+
+    loadChallenges();
+  </script>
+
+  <style>
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+  </style>
+</Layout>

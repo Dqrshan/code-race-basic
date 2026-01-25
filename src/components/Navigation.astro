@@ -1,0 +1,89 @@
+---
+interface Props {
+  currentPage: string;
+  userRole?: "student" | "admin";
+  userName?: string;
+}
+
+const { currentPage, userRole, userName } = Astro.props;
+
+const navItems =
+  userRole === "admin"
+    ? [
+        { name: "Dashboard", href: "/admin", icon: "dashboard" },
+        { name: "Users", href: "/admin/users", icon: "users" },
+        { name: "Challenges", href: "/admin/challenges", icon: "code" },
+        { name: "Leaderboard", href: "/admin/leaderboard", icon: "trophy" },
+      ]
+    : [
+        { name: "Challenges", href: "/dashboard", icon: "code" },
+        { name: "Leaderboard", href: "/leaderboard", icon: "trophy" },
+        { name: "Profile", href: "/profile", icon: "user" },
+      ];
+---
+
+<nav class="border-b border-gray-800 bg-gray-950 relative z-50">
+  <div class="max-w-7xl mx-auto px-8">
+    <div class="flex items-center justify-between h-16">
+      <div class="flex items-center space-x-8">
+        <a
+          href={userRole === "admin" ? "/admin" : "/dashboard"}
+          class="text-2xl font-bold text-gray-100 tracking-tighter flex items-center gap-2 group"
+        >
+          <span
+            class="text-primary-500 group-hover:text-primary-400 transition-colors"
+            >&gt;</span
+          >
+          Code<span
+            class="text-primary-500 group-hover:text-primary-400 transition-colors"
+            >Race</span
+          >
+          <span class="animate-pulse text-primary-500">_</span>
+        </a>
+
+        <div class="flex space-x-1">
+          {
+            navItems.map((item) => (
+              <a
+                href={item.href}
+                class={`px-4 py-2 font-medium transition-all border border-transparent ${
+                  currentPage === item.name.toLowerCase()
+                    ? "text-primary-500 border-primary-500 bg-primary-500/10"
+                    : "text-gray-400 hover:text-primary-500 hover:border-primary-500/50"
+                }`}
+              >
+                <span class="mr-2 opacity-50">&gt;</span>
+                {item.name}
+              </a>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-6">
+        <span class="text-sm text-gray-400 font-mono">
+          [{userName}]
+        </span>
+        <button
+          id="logoutBtn"
+          class="px-4 py-2 font-medium transition-all text-gray-400 border border-gray-700 hover:text-primary-500 hover:border-primary-500 hover:bg-primary-500/10 uppercase text-sm tracking-wider"
+        >
+          Logout
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<script>
+  const logoutBtn = document.getElementById("logoutBtn");
+
+  logoutBtn?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      window.location.href = "/login";
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  });
+</script>

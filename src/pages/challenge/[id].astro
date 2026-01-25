@@ -1,0 +1,865 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navigation from "../../components/Navigation.astro";
+import { getAuthenticatedUser } from "../../lib/auth";
+import prisma from "../../db/config";
+
+const user = await getAuthenticatedUser(Astro.request);
+
+if (!user) {
+  return Astro.redirect("/login");
+}
+
+if (user.role === "admin") {
+  return Astro.redirect("/admin");
+}
+
+const challengeId = parseInt(Astro.params.id as string);
+
+const challenge = await prisma.challenge.findUnique({
+  where: { id: challengeId },
+});
+
+if (!challenge) {
+  return Astro.redirect("/dashboard");
+}
+
+// Check if user has already completed this challenge
+const userSubmission = await prisma.submission.findFirst({
+  where: {
+    userId: user.id,
+    challengeId: challengeId,
+    isCorrect: true,
+  },
+});
+
+if (userSubmission) {
+  // Set a flash message to inform user
+  Astro.cookies.set(
+    "challenge_completed",
+    `You have already completed "${challenge.title}" successfully!`,
+    {
+      path: "/",
+      maxAge: 5000, // 5 seconds
+      httpOnly: false,
+    },
+  );
+
+  return Astro.redirect("/dashboard");
+}
+---
+
+<Layout title={challenge.title}>
+  <Navigation
+    currentPage="challenges"
+    userRole={user.role}
+    userName={user.name}
+  />
+
+  <!-- Mobile-first responsive layout -->
+  <main class="flex flex-col lg:flex-row h-[calc(100vh-64px)]">
+    <!-- Code Editor Section -->
+    <div class="flex-1 flex flex-col lg:flex-row">
+      <!-- Mobile: Stack vertically, Desktop: Split horizontally -->
+      <div class="flex-1 flex flex-col border-r border-gray-800">
+        <!-- Code Snippet with Syntax Highlighting -->
+        <div class="flex-1 min-h-[300px] lg:min-h-0 flex flex-col">
+          <div
+            class="bg-gray-900 p-3 lg:p-4 border-b border-gray-800 flex justify-between items-center"
+          >
+            <h4
+              class="text-sm font-bold text-gray-300 uppercase tracking-wider font-mono"
+            >
+              <span class="text-primary-500 mr-2">>></span>Problem Code
+            </h4>
+            <span class="text-xs text-gray-600 font-mono">[READ_ONLY]</span>
+          </div>
+          <div class="flex-1 p-0 overflow-auto bg-[#050505]">
+            <pre
+              class={`line-numbers language-${challenge.language} h-full !bg-transparent !m-0 !border-0`}><code class={`language-${challenge.language}`}>{challenge.codeSnippet}</code></pre>
+          </div>
+        </div>
+
+        <!-- Code Editor -->
+        <div
+          class="flex-1 min-h-[300px] lg:min-h-0 flex flex-col border-t border-gray-800"
+        >
+          <div
+            class="bg-gray-900 p-3 lg:p-4 border-b border-gray-800 flex justify-between items-center"
+          >
+            <h4
+              class="text-sm font-bold text-gray-300 uppercase tracking-wider font-mono"
+            >
+              <span class="text-primary-500 mr-2">>></span>Your Solution
+            </h4>
+            <span class="text-xs text-primary-500 font-mono animate-pulse"
+              >[INSERT_MODE]</span
+            >
+          </div>
+          <div class="h-full relative group">
+            <textarea
+              id="codeEditor"
+              class="w-full h-full p-4 lg:p-6 resize-none outline-none bg-black text-gray-100 font-mono text-sm leading-6 lg:leading-7 border-none focus:ring-0 selection:bg-primary-900 selection:text-primary-100"
+              spellcheck="false"
+              style="tab-size: 2;">{challenge.codeSnippet}</textarea
+            >
+            <div
+              class="absolute bottom-4 right-4 pointer-events-none opacity-50 text-xs font-mono text-gray-500"
+            >
+              Ln 1, Col 1
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Enhanced Success Modal -->
+      <div
+        id="successModal"
+        class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden p-4 backdrop-blur-sm"
+      >
+        <div
+          class="bg-gray-900 border-2 border-primary-500 p-8 max-w-md w-full max-h-[90vh] overflow-y-auto text-center shadow-[0_0_30px_rgba(0,255,255,0.2)] animate-in zoom-in-95 duration-300 relative"
+        >
+          <div class="absolute top-0 left-0 w-full h-1 bg-primary-500"></div>
+          <div class="absolute bottom-0 left-0 w-full h-1 bg-primary-500"></div>
+
+          <div class="text-6xl mb-6 font-mono text-primary-500">[SUCCESS]</div>
+          <h3
+            class="text-3xl font-bold text-primary-400 mb-6 font-mono uppercase tracking-widest"
+          >
+            Challenge Solved
+          </h3>
+          <div
+            id="modalPoints"
+            class="text-4xl font-bold text-white mb-3 font-mono border-y border-gray-800 py-4"
+          >
+          </div>
+          <div
+            id="modalLeaderboard"
+            class="text-lg text-gray-400 mb-8 font-mono mt-4"
+          >
+          </div>
+          <button
+            id="goToChallengesBtn"
+            class="w-full py-4 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 hover:shadow-[0_0_15px_rgba(0,255,255,0.4)] active:scale-[0.98] uppercase tracking-widest border border-primary-400"
+          >
+            >> RETURN_TO_BASE
+          </button>
+        </div>
+      </div>
+
+      <!-- Enhanced Confirmation Modal for Leave Challenge -->
+      <div
+        id="confirmLeaveModal"
+        class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden p-4 backdrop-blur-sm"
+      >
+        <div
+          class="bg-gray-900 border-2 border-yellow-500 p-8 max-w-md w-full max-h-[90vh] overflow-y-auto text-center shadow-[0_0_30px_rgba(234,179,8,0.2)] animate-in zoom-in-95 duration-300 relative"
+        >
+          <div class="absolute top-0 left-0 w-full h-1 bg-yellow-500"></div>
+          <div class="absolute bottom-0 left-0 w-full h-1 bg-yellow-500"></div>
+
+          <div class="text-5xl mb-6 font-mono text-yellow-500">[WARNING]</div>
+          <h3
+            class="text-2xl font-bold text-yellow-500 mb-6 font-mono uppercase tracking-widest"
+          >
+            Abort Mission?
+          </h3>
+          <p
+            id="confirmLeaveMessage"
+            class="text-sm text-gray-300 mb-8 leading-relaxed font-mono"
+          >
+          </p>
+          <div class="flex space-x-4">
+            <button
+              id="cancelLeaveBtn"
+              class="flex-1 py-4 px-6 border border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white font-bold uppercase tracking-wider transition-all font-mono"
+            >
+              Cancel
+            </button>
+            <button
+              id="confirmLeaveBtn"
+              class="flex-1 py-4 px-6 bg-red-600 hover:bg-red-500 text-black font-bold uppercase tracking-wider transition-all border border-red-400 shadow-[0_0_10px_rgba(220,38,38,0.4)] font-mono"
+            >
+              Abort
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Enhanced Feedback Panel -->
+      <div id="feedbackPanel" class="fixed bottom-6 left-6 right-6 z-40 hidden">
+        <div id="feedbackContent" class="max-w-2xl mx-auto font-mono"></div>
+      </div>
+    </div>
+
+    <!-- Problem Description & Controls - Responsive width -->
+    <!-- Problem Description & Controls - Responsive width -->
+    <div
+      class="w-full lg:w-96 border-t lg:border-t-0 lg:border-l flex flex-col bg-gray-950 border-gray-800"
+    >
+      <div class="p-4 lg:p-6 flex-1 overflow-y-auto">
+        <div class="mb-6">
+          <div class="flex items-center flex-wrap gap-2 mb-4">
+            <span
+              class="text-xs font-bold px-3 py-1 border uppercase tracking-wider font-mono"
+              id="difficultyBadge"
+            >
+              {challenge.difficulty.toUpperCase()}
+            </span>
+            <span
+              class="text-xs font-mono px-2 py-1 bg-gray-900 text-gray-400 border border-gray-800"
+            >
+              {challenge.language}
+            </span>
+          </div>
+
+          <h3
+            class="text-lg font-bold mb-3 text-gray-100 uppercase tracking-wider font-mono border-b border-gray-800 pb-2"
+          >
+            <span class="text-primary-500 mr-2">#</span>Description
+          </h3>
+          <p class="text-sm leading-relaxed text-gray-400 font-mono">
+            {challenge.description}
+          </p>
+        </div>
+
+        <div class="mb-6">
+          <h3
+            class="text-lg font-bold mb-3 text-gray-100 uppercase tracking-wider font-mono border-b border-gray-800 pb-2"
+          >
+            <span class="text-primary-500 mr-2">#</span>Rewards
+          </h3>
+          <p class="text-3xl font-bold text-primary-500 font-mono">
+            {challenge.points}
+            <span class="text-sm text-gray-500">PTS</span>
+          </p>
+          <p class="text-xs mt-2 text-gray-500 font-mono">
+            > Time efficiency bonus active
+          </p>
+        </div>
+
+        <div class="mb-6">
+          <h3
+            class="text-lg font-bold mb-3 text-gray-100 uppercase tracking-wider font-mono border-b border-gray-800 pb-2"
+          >
+            <span class="text-primary-500 mr-2">#</span>Time_Limit
+          </h3>
+          <div
+            id="timer"
+            class="text-4xl font-bold font-mono text-gray-100 mb-2"
+          >
+            {Math.floor(challenge.timeLimit / 60)}:{
+              (challenge.timeLimit % 60).toString().padStart(2, "0")
+            }
+          </div>
+          <div class="w-full bg-gray-900 h-2 border border-gray-800">
+            <div
+              id="timeProgressBar"
+              class="bg-primary-500 h-full transition-all duration-1000"
+              style="width: 100%"
+            >
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 lg:p-6 border-t space-y-3 border-gray-800 bg-gray-900/50">
+        <button
+          id="submitBtn"
+          class="w-full py-3 px-4 font-bold text-black transition-all bg-primary-600 hover:bg-primary-500 active:scale-[0.98] shadow-[0_0_10px_rgba(0,255,255,0.3)] uppercase tracking-widest border border-primary-400 font-mono"
+        >
+          [EXECUTE_SOLUTION]
+        </button>
+
+        <button
+          id="backBtn"
+          class="w-full py-3 px-4 font-bold transition-all text-gray-500 hover:text-gray-300 hover:bg-gray-800 active:bg-gray-700 uppercase tracking-widest border border-transparent hover:border-gray-700 font-mono"
+        >
+          &lt;&lt; ABORT
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script
+    define:vars={{
+      challengeId,
+      timeLimit: challenge.timeLimit,
+      challengePoints: challenge.points,
+    }}
+  >
+    // Simple timer with proper persistence and pause/resume on page navigation
+    const timerKey = `challenge_${challengeId}_timer`;
+    const timeoutKey = `challenge_${challengeId}_timeout`;
+    let startTime = null;
+    let timeElapsed = 0;
+    let hasTimedOut = false;
+    let timerInterval = null;
+    let autoSubmitTriggered = false;
+
+    console.log(`🔄 Timer initialized for challenge ${challengeId}:`, {
+      timerKey,
+      timeoutKey,
+      timeLimit,
+      documentHidden: document.hidden,
+      documentVisibilityState: document.visibilityState,
+    });
+
+    // Check if this challenge has already timed out
+    const timeoutData = localStorage.getItem(timeoutKey);
+    if (timeoutData) {
+      try {
+        const data = JSON.parse(timeoutData);
+        if (data.challengeId === challengeId && data.timedOut) {
+          hasTimedOut = true;
+          console.log("⚠️ Challenge already timed out - preventing re-entry");
+
+          // Show timeout message and redirect
+          showFeedback(
+            "⏰ This challenge has already timed out. You cannot re-enter.",
+            "error",
+          );
+          setTimeout(() => {
+            window.location.href = "/dashboard";
+          }, 3000);
+          return;
+        }
+      } catch (e) {
+        localStorage.removeItem(timeoutKey);
+      }
+    }
+
+    // Load existing timer data or start fresh
+    const existingTimerData = localStorage.getItem(timerKey);
+    if (existingTimerData && !hasTimedOut) {
+      try {
+        const timerData = JSON.parse(existingTimerData);
+        console.log("📋 Found existing timer data:", timerData);
+
+        // Validate the timer data
+        if (
+          timerData.challengeId === challengeId &&
+          timerData.startTime &&
+          typeof timerData.timeElapsed === "number" &&
+          timerData.timeElapsed >= 0 &&
+          timerData.timeElapsed < timeLimit
+        ) {
+          startTime = timerData.startTime;
+          timeElapsed = timerData.timeElapsed;
+
+          // Check if the timer has already expired based on current time
+          const currentElapsed = Math.floor((Date.now() - startTime) / 1000);
+          if (currentElapsed >= timeLimit) {
+            console.log("⏰ Timer has already expired - starting fresh");
+            startNewTimer();
+          } else {
+            // Update timeElapsed to current elapsed time
+            timeElapsed = currentElapsed;
+            console.log("✅ Loaded and updated timer data:", {
+              startTime,
+              timeElapsed,
+              timeLimit,
+              startTimeFormatted: new Date(startTime).toISOString(),
+            });
+          }
+        } else {
+          console.log("🗑️ Invalid timer data - starting fresh");
+          startNewTimer();
+        }
+      } catch (e) {
+        console.log("🗑️ Corrupted timer data - starting fresh");
+        startNewTimer();
+      }
+    } else {
+      console.log("🆕 No existing timer data - starting fresh");
+      startNewTimer();
+    }
+
+    function startNewTimer() {
+      startTime = Date.now();
+      timeElapsed = 0;
+
+      // Save initial timer state
+      saveTimerState();
+
+      console.log("🚀 Started new timer:", {
+        startTime,
+        timeLimit,
+        startTimeFormatted: new Date(startTime).toISOString(),
+      });
+    }
+
+    function saveTimerState() {
+      localStorage.setItem(
+        timerKey,
+        JSON.stringify({
+          startTime,
+          timeElapsed,
+          challengeId,
+        }),
+      );
+    }
+
+    const timerDisplay = document.getElementById("timer");
+    const timeProgressBar = document.getElementById("timeProgressBar");
+    const codeEditor = document.getElementById("codeEditor");
+    const submitBtn = document.getElementById("submitBtn");
+    const backBtn = document.getElementById("backBtn");
+    const feedbackPanel = document.getElementById("feedbackPanel");
+    const feedbackContent = document.getElementById("feedbackContent");
+    const difficultyBadge = document.getElementById("difficultyBadge");
+
+    console.log("🔍 DOM elements check:", {
+      timerDisplay: timerDisplay ? "✅ FOUND" : "❌ MISSING",
+      timeProgressBar: timeProgressBar ? "✅ FOUND" : "❌ MISSING",
+    });
+
+    // Modal elements
+    const successModal = document.getElementById("successModal");
+    const modalPoints = document.getElementById("modalPoints");
+    const modalLeaderboard = document.getElementById("modalLeaderboard");
+    const goToChallengesBtn = document.getElementById("goToChallengesBtn");
+
+    // Set difficulty badge color and styling
+    const difficultyClassMap = {
+      easy: "text-green-400 bg-green-400/10 border-green-400/20",
+      medium: "text-yellow-400 bg-yellow-400/10 border-yellow-400/20",
+      hard: "text-red-400 bg-red-400/10 border-red-400/20",
+    };
+
+    const difficulty = difficultyBadge.textContent.toLowerCase().trim();
+    difficultyBadge.className += ` ${difficultyClassMap[difficulty]} border`;
+
+    // Simple timer logic - always counts down when page is loaded
+    function updateTimer() {
+      if (hasTimedOut) return;
+
+      // Calculate elapsed time from startTime
+      const now = Date.now();
+      const calculatedElapsed = Math.floor((now - startTime) / 1000);
+
+      // Only update if the elapsed time has changed
+      if (calculatedElapsed !== timeElapsed) {
+        timeElapsed = calculatedElapsed;
+        const remaining = Math.max(0, timeLimit - timeElapsed);
+
+        // Update display
+        const minutes = Math.floor(remaining / 60);
+        const seconds = remaining % 60;
+        timerDisplay.textContent = `${minutes}:${seconds.toString().padStart(2, "0")}`;
+        updateTimerDisplay(remaining);
+
+        // Save state periodically
+        if (timeElapsed % 5 === 0) {
+          saveTimerState();
+        }
+
+        // Check for timeout
+        if (remaining === 0) {
+          handleTimeout();
+        }
+      }
+    }
+
+    function updateTimerDisplay(remaining) {
+      // Update progress bar
+      const progressPercentage = Math.max(0, (remaining / timeLimit) * 100);
+      if (timeProgressBar) {
+        timeProgressBar.style.width = `${progressPercentage}%`;
+      }
+
+      // Change colors and styling based on remaining time
+      if (remaining <= timeLimit * 0.2) {
+        // Last 20% - red
+        timerDisplay.className =
+          "text-4xl font-semibold font-mono text-red-400";
+        if (timeProgressBar)
+          timeProgressBar.className =
+            "h-2 rounded-full transition-all duration-1000 bg-red-500";
+      } else if (remaining <= timeLimit * 0.4) {
+        // Last 40% - yellow
+        timerDisplay.className =
+          "text-4xl font-semibold font-mono text-yellow-400";
+        if (timeProgressBar)
+          timeProgressBar.className =
+            "h-2 rounded-full transition-all duration-1000 bg-yellow-500";
+      } else {
+        // Plenty of time - blue
+        timerDisplay.className =
+          "text-4xl font-semibold font-mono text-gray-100";
+        if (timeProgressBar)
+          timeProgressBar.className =
+            "h-2 rounded-full transition-all duration-1000 bg-blue-500";
+      }
+    }
+
+    function handleTimeout() {
+      if (hasTimedOut) return;
+
+      hasTimedOut = true;
+      clearInterval(timerInterval);
+
+      timerDisplay.textContent = "TIME UP!";
+      timerDisplay.className =
+        "text-2xl font-bold font-mono text-red-400 animate-pulse";
+
+      // Mark challenge as timed out to prevent re-entry
+      localStorage.setItem(
+        timeoutKey,
+        JSON.stringify({
+          challengeId,
+          timedOut: true,
+          timeoutAt: Date.now(),
+        }),
+      );
+
+      localStorage.removeItem(timerKey);
+
+      if (!autoSubmitTriggered) {
+        autoSubmitTriggered = true;
+        showFeedback(
+          "⏰ Time's up! Auto-submitting your solution...",
+          "warning",
+        );
+
+        setTimeout(() => {
+          submitSolution(true, true); // true = autoSubmit, true = isTimeout
+        }, 1000);
+      }
+    }
+
+    // Start timer only when DOM is ready
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => {
+        console.log("📋 DOM loaded, starting timer...");
+        startTimer();
+      });
+    } else {
+      console.log("📋 DOM already loaded, starting timer...");
+      startTimer();
+    } // Start the timer
+    function startTimer() {
+      // Calculate initial remaining time
+      const remaining = Math.max(0, timeLimit - timeElapsed);
+      const minutes = Math.floor(remaining / 60);
+      const seconds = remaining % 60;
+
+      // Set initial timer display
+      timerDisplay.textContent = `${minutes}:${seconds.toString().padStart(2, "0")}`;
+
+      // Set initial colors based on remaining time
+      updateTimerDisplay(remaining);
+
+      console.log(`🚀 Timer started for challenge ${challengeId}:`, {
+        timeLimit,
+        timeElapsed,
+        remainingTime: remaining,
+        initialDisplay: `${minutes}:${seconds.toString().padStart(2, "0")}`,
+        startTime,
+        startTimeFormatted: new Date(startTime).toISOString(),
+      });
+
+      // If time is already up, handle immediately
+      if (remaining === 0) {
+        handleTimeout();
+        return;
+      }
+
+      // Start the timer interval - always count down when page is active
+      if (!hasTimedOut) {
+        console.log("🔄 Starting timer interval...");
+        timerInterval = setInterval(updateTimer, 1000);
+        console.log("✅ Timer interval started successfully", {
+          intervalId: timerInterval,
+        });
+      } else {
+        console.log(
+          "❌ Timer interval not started - hasTimedOut:",
+          hasTimedOut,
+        );
+      }
+    }
+
+    // Handle page navigation - save timer state but don't pause
+    let isNavigating = false;
+
+    // Save timer state when page is about to unload
+    window.addEventListener("beforeunload", () => {
+      if (!hasTimedOut && !isNavigating) {
+        console.log("🚪 Page unloading - saving timer state");
+        saveTimerState();
+      }
+    });
+
+    // Save timer state when page is hidden but keep timer running
+    window.addEventListener("pagehide", () => {
+      if (!hasTimedOut && !isNavigating) {
+        console.log("📄 Page hidden - saving timer state");
+        saveTimerState();
+      }
+    });
+
+    // Handle back button navigation
+    window.addEventListener("popstate", () => {
+      console.log("🔙 Browser back/forward button pressed");
+      isNavigating = true;
+    });
+
+    // Mark navigation when clicking links
+    document.addEventListener("click", (e) => {
+      const target = e.target;
+      if (
+        target.tagName === "A" ||
+        (target.closest && target.closest("button"))
+      ) {
+        const buttonText =
+          target.textContent || target.closest("button")?.textContent;
+        if (
+          buttonText &&
+          (buttonText.includes("Back") || buttonText.includes("Go to"))
+        ) {
+          console.log("🧭 Navigation detected");
+          isNavigating = true;
+        }
+      }
+    });
+
+    function showFeedback(message, type = "info") {
+      const feedbackStyles = {
+        success: {
+          icon: "OK",
+          bgClass: "bg-green-900/90",
+          borderClass: "border-green-500",
+          textClass: "text-green-400",
+          glowClass: "shadow-[0_0_20px_rgba(34,197,94,0.2)]",
+        },
+        error: {
+          icon: "ERR",
+          bgClass: "bg-red-900/90",
+          borderClass: "border-red-500",
+          textClass: "text-red-400",
+          glowClass: "shadow-[0_0_20px_rgba(239,68,68,0.2)]",
+        },
+        warning: {
+          icon: "WARN",
+          bgClass: "bg-yellow-900/90",
+          borderClass: "border-yellow-500",
+          textClass: "text-yellow-400",
+          glowClass: "shadow-[0_0_20px_rgba(234,179,8,0.2)]",
+        },
+        info: {
+          icon: "INFO",
+          bgClass: "bg-blue-900/90",
+          borderClass: "border-blue-500",
+          textClass: "text-blue-400",
+          glowClass: "shadow-[0_0_20px_rgba(59,130,246,0.2)]",
+        },
+      };
+
+      const style = feedbackStyles[type] || feedbackStyles.info;
+
+      feedbackPanel.classList.remove("hidden");
+      feedbackContent.innerHTML = `
+        <div class="${style.bgClass} ${style.borderClass} border-l-4 p-4 shadow-lg backdrop-blur-sm animate-in slide-in-from-bottom-4 duration-300 ${style.glowClass}">
+          <div class="flex items-start space-x-3">
+            <div class="text-xl flex-shrink-0 mt-0.5 font-bold">[${style.icon}]</div>
+            <div class="flex-1">
+              <p class="${style.textClass} text-sm font-medium leading-relaxed font-mono">${message}</p>
+            </div>
+            <button 
+              onclick="this.closest('#feedbackPanel').classList.add('hidden')"
+              class="text-gray-500 hover:text-gray-300 transition-colors p-1 hover:bg-white/5"
+            >
+              <span class="text-lg font-bold">×</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Auto-hide after 4 seconds for non-critical messages
+      if (type !== "warning") {
+        setTimeout(() => {
+          if (!feedbackPanel.classList.contains("hidden")) {
+            feedbackContent.innerHTML = feedbackContent.innerHTML.replace(
+              "animate-in slide-in-from-bottom-4 duration-300",
+              "animate-out slide-out-to-bottom-4 duration-300",
+            );
+            setTimeout(() => {
+              feedbackPanel.classList.add("hidden");
+            }, 300);
+          }
+        }, 4000);
+      }
+    }
+
+    async function submitSolution(isAutoSubmit = false, isTimeout = false) {
+      const code = codeEditor.value;
+
+      try {
+        const response = await fetch("/api/submissions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            challengeId,
+            submittedCode: code,
+            timeTaken: timeElapsed,
+            isTimeout: isTimeout,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (data.isCorrect) {
+          clearInterval(timerInterval);
+          localStorage.removeItem(timerKey);
+          localStorage.removeItem(timeoutKey); // Clear timeout state on successful completion
+
+          // Show success modal instead of feedback
+          showSuccessModal(
+            data.pointsEarned,
+            data.leaderboardPosition || 0,
+            data.isTimeout || false,
+          );
+
+          // If auto-submitted, redirect after modal
+          if (isAutoSubmit) {
+            setTimeout(() => {
+              window.location.href = "/dashboard";
+            }, 3000);
+          }
+        } else {
+          if (isAutoSubmit) {
+            // Time ran out and solution was incorrect
+            showFeedback(
+              "⏰ Time's up! Your solution was incorrect. You earned 0 points.",
+              "error",
+            );
+
+            // Disable the interface since time is up
+            disableChallengeInterface();
+
+            // Redirect to dashboard after showing feedback
+            setTimeout(() => {
+              window.location.href = "/dashboard";
+            }, 3000);
+          } else if (isTimeout && data.isCorrect) {
+            // Timeout submission but correct answer - reduced points
+            showFeedback(
+              `⏰ Late submission! Correct but submitted after timeout. You earned ${data.pointsEarned} points.`,
+              "warning",
+            );
+
+            // Still disable interface since time is up
+            disableChallengeInterface();
+
+            // Redirect after feedback
+            setTimeout(() => {
+              window.location.href = "/dashboard";
+            }, 3000);
+          } else {
+            // Manual submit was incorrect
+            showFeedback("Incorrect solution. Try again!", "error");
+          }
+        }
+      } catch (error) {
+        console.error("Submission error:", error);
+        showFeedback("Network error. Please try again.", "error");
+        if (isAutoSubmit) {
+          // For auto-submit, redirect on any error to prevent freeze
+          setTimeout(() => {
+            window.location.href = "/dashboard";
+          }, 3000);
+        }
+      }
+    }
+
+    function disableChallengeInterface() {
+      // Disable all interaction buttons
+      submitBtn.disabled = true;
+      submitBtn.classList.add("opacity-50", "cursor-not-allowed");
+      codeEditor.disabled = true;
+      codeEditor.classList.add("opacity-50", "cursor-not-allowed");
+
+      // Show that challenge is exhausted
+      showFeedback("⏰ Challenge exhausted. You cannot continue.", "error");
+    }
+
+    submitBtn.addEventListener("click", () => submitSolution(false));
+
+    backBtn.addEventListener("click", () => {
+      if (timeElapsed > 0) {
+        // Show confirmation modal instead of confirm dialog
+        const confirmLeaveModal = document.getElementById("confirmLeaveModal");
+        const confirmLeaveMessage = document.getElementById(
+          "confirmLeaveMessage",
+        );
+        const cancelLeaveBtn = document.getElementById("cancelLeaveBtn");
+        const confirmLeaveBtn = document.getElementById("confirmLeaveBtn");
+
+        const currentRemaining = Math.max(0, timeLimit - timeElapsed);
+        confirmLeaveMessage.textContent = `You have ${Math.floor(currentRemaining / 60)}:${(currentRemaining % 60).toString().padStart(2, "0")} remaining on this challenge. Going back will reset your timer but keep the elapsed time for scoring.`;
+        confirmLeaveModal.classList.remove("hidden");
+
+        // Handle cancel
+        cancelLeaveBtn.onclick = () => {
+          confirmLeaveModal.classList.add("hidden");
+        };
+
+        // Handle confirm
+        confirmLeaveBtn.onclick = () => {
+          confirmLeaveModal.classList.add("hidden");
+          window.location.href = "/dashboard";
+        };
+
+        // Handle outside click
+        confirmLeaveModal.addEventListener("click", (e) => {
+          if (e.target === confirmLeaveModal) {
+            confirmLeaveModal.classList.add("hidden");
+          }
+        });
+      } else {
+        window.location.href = "/dashboard";
+      }
+    });
+
+    function showSuccessModal(
+      pointsEarned,
+      leaderboardPosition,
+      isTimeoutSubmission = false,
+    ) {
+      modalPoints.textContent = `You earned ${pointsEarned} points! ${isTimeoutSubmission ? "(Late submission penalty)" : ""}`;
+      modalLeaderboard.textContent = `You are #${leaderboardPosition} on leaderboard`;
+      successModal.classList.remove("hidden");
+
+      // Disable submit button to prevent multiple submissions
+      submitBtn.disabled = true;
+      submitBtn.classList.add("opacity-50", "cursor-not-allowed");
+
+      // Clear any timeout state since challenge is completed
+      if (isTimeoutSubmission) {
+        localStorage.removeItem(timeoutKey);
+      }
+    }
+
+    goToChallengesBtn.addEventListener("click", () => {
+      window.location.href = "/dashboard";
+    });
+
+    // Tab support in textarea
+    codeEditor.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = codeEditor.selectionStart;
+        const end = codeEditor.selectionEnd;
+        codeEditor.value =
+          codeEditor.value.substring(0, start) +
+          "  " +
+          codeEditor.value.substring(end);
+        codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
+      }
+    });
+  </script>
+</Layout>
