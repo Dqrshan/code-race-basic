@@ -5,23 +5,18 @@ A modern, production-ready code challenge platform built with **Astro**, **Tailw
 ## ✨ Features
 
 ### Student Features
-- 🎯 **Code Challenges**: Fix syntax errors in various programming languages
-- ⏱️ **Timer-Based Scoring**: Faster solutions earn more points
-- 🏆 **Leaderboard**: Real-time rankings based on performance
-- 👤 **Profile Dashboard**: Track personal statistics and progress
-- 📊 **Performance Analytics**: View challenge history and metrics
+
+- **Code Challenges**: Fix syntax errors in various programming languages
+- **Timer-Based Scoring**: Faster solutions earn more points
+- **Leaderboard**: Real-time rankings based on performance
+- **Profile Dashboard**: Track personal statistics and progress
+- **Performance Analytics**: View challenge history and metrics
 
 ### Admin Features
-- 👥 **User Management**: Create and manage student accounts
-- 📝 **Challenge Creation**: Add new coding challenges with custom parameters
-- 📈 **Platform Analytics**: Monitor student activity and submissions
 
-### Technical Features
-- 🎨 **Modern Dark UI**: Tech-savvy interface optimized for coding
-- 🔐 **Secure Authentication**: Session-based auth with bcrypt password hashing
-- 💾 **MySQL Database**: Prisma ORM for type-safe database operations
-- ⚡ **Server-Side Rendering**: Fast page loads with Astro SSR
-- 📱 **Responsive Design**: Works seamlessly on all devices
+- **User Management**: Create and manage student accounts
+- **Challenge Creation**: Add new coding challenges with custom parameters
+- **Platform Analytics**: Monitor student activity and submissions
 
 ## 🛠️ Tech Stack
 
@@ -43,12 +38,14 @@ A modern, production-ready code challenge platform built with **Astro**, **Tailw
 ### Quick Setup (Recommended)
 
 **For Linux/Mac:**
+
 ```bash
 chmod +x setup.sh
 ./setup.sh
 ```
 
 **For Windows:**
+
 ```bash
 setup.bat
 ```
@@ -65,6 +62,7 @@ NODE_ENV="development"
 ```
 
 Replace:
+
 - `YOUR_PASSWORD`: your MySQL password
 - `localhost:3306`: your MySQL host and port (if different)
 
@@ -79,12 +77,14 @@ npm install
 #### 3. Setup Database
 
 **Option A - Using Prisma Push (Faster, recommended for development):**
+
 ```bash
 npx prisma db push
 npm run db:seed
 ```
 
 **Option B - Using Migrations (Better for production):**
+
 ```bash
 npm run prisma:migrate
 npm run db:seed
@@ -101,6 +101,7 @@ The application will be available at `http://localhost:4321`
 ### Troubleshooting Setup
 
 **Error: "Failed to deserialize constructor options"**
+
 ```bash
 # Delete node_modules and reinstall
 rm -rf node_modules package-lock.json
@@ -109,6 +110,7 @@ npx prisma generate
 ```
 
 **Database Connection Error:**
+
 - Ensure MySQL is running: `mysql -u root -p`
 - Check DATABASE_URL in .env
 - Verify the database user has proper permissions
@@ -118,54 +120,15 @@ npx prisma generate
 After seeding the database, you can log in with:
 
 **Admin Account:**
+
 - User ID: `admin`
 - Password: `admin123`
 
 **Student Accounts:**
+
 - User ID: `student1` / Password: `password123`
 - User ID: `student2` / Password: `password123`
 - User ID: `student3` / Password: `password123`
-
-## 📁 Project Structure
-
-```
-/
-├── prisma/
-│   └── schema.prisma          # Database schema
-├── src/
-│   ├── components/
-│   │   └── Navigation.astro   # Navigation component
-│   ├── db/
-│   │   ├── config.ts          # Prisma client configuration
-│   │   └── seed.ts            # Database seeding script
-│   ├── layouts/
-│   │   └── Layout.astro       # Base layout
-│   ├── lib/
-│   │   └── auth.ts            # Authentication utilities
-│   ├── pages/
-│   │   ├── admin/             # Admin pages
-│   │   │   ├── index.astro    # Admin dashboard
-│   │   │   ├── users.astro    # User management
-│   │   │   └── challenges.astro # Challenge management
-│   │   ├── api/               # API routes
-│   │   │   ├── auth/          # Auth endpoints
-│   │   │   ├── users/         # User endpoints
-│   │   │   ├── challenges/    # Challenge endpoints
-│   │   │   ├── submissions/   # Submission endpoints
-│   │   │   ├── leaderboard.ts # Leaderboard endpoint
-│   │   │   └── profile.ts     # Profile endpoint
-│   │   ├── challenge/
-│   │   │   └── [id].astro     # Challenge page
-│   │   ├── dashboard.astro    # Student dashboard
-│   │   ├── leaderboard.astro  # Leaderboard page
-│   │   ├── profile.astro      # Profile page
-│   │   └── index.astro        # Login page
-│   └── styles/
-│       └── global.css         # Global styles with Tailwind
-├── astro.config.mjs           # Astro configuration
-├── package.json               # Dependencies
-└── tailwind.config.js         # Tailwind configuration
-```
 
 ## 🎮 Usage Guide
 
@@ -237,6 +200,7 @@ npm run preview
 ```
 
 Or deploy to platforms like:
+
 - **Vercel** (recommended for Astro)
 - **Netlify**
 - **Railway** (includes MySQL)
@@ -260,6 +224,13 @@ The platform uses a custom dark-mode design system:
 - ✅ SQL injection prevention via Prisma
 - ✅ Input validation on all forms
 - ✅ Secure session management
+
+## 📸 Preview
+
+![Screenshot of challenges list](assets/Screenshot.png)
+![Screenshot of leaderboard](assets/Screenshot-1.png)
+![Screenshot of user profile](assets/Screenshot-2.png)
+![Screenshot of user attempting a challenge](assets/Screenshot-3.png)
 
 ## 🤝 Contributing
 
@@ -298,17 +269,20 @@ npm run db:seed
 ```
 
 **Database Connection Error:**
+
 ```
 Error: Can't reach database server at localhost:3306
 ```
 
 Solutions:
+
 - Ensure MySQL is running: `sudo systemctl start mysql` (Linux) or start MySQL from System Preferences (Mac)
 - Check if MySQL is listening: `mysql -u root -p`
 - Verify DATABASE_URL in .env matches your MySQL credentials
 - Make sure port 3306 is not blocked by firewall
 
 **Prisma Client Not Generated:**
+
 ```bash
 # Manually generate
 npx prisma generate
@@ -319,6 +293,7 @@ npm install
 ```
 
 **Port 4321 Already in Use:**
+
 ```bash
 # Kill the process using port 4321
 lsof -ti:4321 | xargs kill -9
@@ -328,11 +303,13 @@ npm run dev -- --port 3000
 ```
 
 **Build Errors:**
+
 - Clear .astro cache: `rm -rf .astro`
 - Clear node_modules: `rm -rf node_modules && npm install`
 - Check Node.js version: `node --version` (should be 18+)
 
 **TypeScript Errors:**
+
 ```bash
 # Regenerate types
 npx prisma generate
@@ -342,6 +319,8 @@ npm run astro check
 ## 📧 Support
 
 For issues and questions, please check:
+
+- Create a [new issue](https://github.com/Dqrshan/code-race/issues/new)
 - Astro Documentation: https://docs.astro.build
 - Prisma Documentation: https://www.prisma.io/docs
 - Tailwind CSS: https://tailwindcss.com/docs
