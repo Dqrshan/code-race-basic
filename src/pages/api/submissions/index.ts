@@ -48,6 +48,9 @@ export const POST: APIRoute = async ({ request }) => {
       if (language !== 'python') {
         code = code.replace(/\s+/g, ' ');
       }
+    // Normalize case so "Int", "String", "Char", "Printf" etc.
+    // are treated the same as "int", "string", "char", "printf"
+    code = code.toLowerCase();
       return code;
     };
     const normalizedSubmitted = normalizeCode(submittedCode, challenge.language);
